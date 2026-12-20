@@ -48,7 +48,7 @@ if (!command) {
     const png = readFileSync(dir + 'depth.png')
     const prompt =
       process.env.PROMPT ||
-      'Architectural photograph of a lived-in apartment in a deep underground settlement. Weathered concrete, muted painted steel, warm practical fixtures, old salvaged furniture. Retain the architectural proportions, aged surfaces, and clear walking path.'
+      'Architectural photograph of an unoccupied gallery landing in a deep underground settlement. Weathered concrete, muted painted steel, warm practical fixtures, wall-mounted vents and pipe risers. Retain the architectural proportions, aged surfaces, and clear walking path.'
     const digest = createHash('sha256')
       .update(png)
       .update(JSON.stringify({ prompt, camera }))

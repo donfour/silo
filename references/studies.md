@@ -1,11 +1,13 @@
 # Comparing two camera angles
 
+> This review documents [the earlier build](https://github.com/donfour/silo/tree/c3b7238). The current [exterior views](../screenshots/README.md) omit people and interiors. View 14 is now called Bridge Elevation.
+
 Both views render the same explorable city, including the railings, windows, inhabitants and mist. Choose a view, click the scene, and move freely. There is no projected photograph, image backdrop of the set or shot-specific lighting override. The references are Apple publicity stills published with [Polygon’s staircase interview](https://www.polygon.com/23710614/silo-apple-tv-staircase-design-show). Source images are not part of the distribution.
 
 | View | Subject and source | Camera XYZ in metres | Target XYZ | Vertical FOV |
 | --- | --- | --- | --- | --- |
-| [13 · Shaft Lights](../screenshots/13.jpg) | [View up the staircase](https://static0.polygonimages.com/wordpress/wp-content/uploads/chorus/uploads/chorus_asset/file/24631533/silo_apple_tv_sci_fi_show_up_stairs.jpg) | 11.72, −245, 6.77 | −2.76, −204, −0.72 | 60° |
-| [14 · Shift Change](../screenshots/14.jpg) | [Bridge and stair](https://static0.polygonimages.com/wordpress/wp-content/uploads/chorus/uploads/chorus_asset/file/24631536/silo_stairs_apple_tv_above.jpg) | 13.36, 6.5, 5.8 | 0, 3.4, 10.8 | 41° |
+| [13 · Shaft Lights](https://github.com/donfour/silo/blob/c3b7238/screenshots/13.jpg) | [View up the staircase](https://static0.polygonimages.com/wordpress/wp-content/uploads/chorus/uploads/chorus_asset/file/24631533/silo_apple_tv_sci_fi_show_up_stairs.jpg) | 11.72, −245, 6.77 | −2.76, −204, −0.72 | 60° |
+| [14 · Shift Change](https://github.com/donfour/silo/blob/c3b7238/screenshots/14.jpg) | [Bridge and stair](https://static0.polygonimages.com/wordpress/wp-content/uploads/chorus/uploads/chorus_asset/file/24631536/silo_stairs_apple_tv_above.jpg) | 13.36, 6.5, 5.8 | 0, 3.4, 10.8 | 41° |
 
 These are the Deepwell camera parameters for the default seed, inferred visually from the perspective of the columns, the stair silhouette and the intersections of the bridge with the frame. No original camera metadata was available. The camera roll angles are 0.138 and 0.015 radians respectively. The default aspect ratio for the comparisons is 2:1. Browser windows of different shapes show different horizontal coverage. The targets are specified in metres relative to the level 42 origin. The poses in the source subtract 33 mm from the Y position because Walker adds that much eye clearance.
 

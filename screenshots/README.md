@@ -1,8 +1,8 @@
-# Deepwell camera studies
+# Deepwell exterior views
 
 The fourteen captures use Max quality in the production browser build at 1920 × 960. The test harness uses the same WebGL2 renderer with the interface hidden. [View the interface](explorer.jpg), [touch layout](mobile.jpg) and [the two comparison studies](../references/fidelity.md).
 
-![All twelve rendered views](contact-sheet.jpg)
+![All fourteen rendered views](contact-sheet.jpg)
 
 | View | Level | Focus |
 | --- | --- | --- |
@@ -12,18 +12,18 @@ The fourteen captures use Max quality in the production browser build at 1920 ×
 | [04 · Spiral Stair](04.jpg) | 42 | Eye-level treads and railing |
 | [05 · Concrete & Steel](05.jpg) | 42 | Formwork, fixings and aged pipe risers |
 | [06 · Residential Walk](06.jpg) | 41 | Curved gallery and residential fittings |
-| [07 · Apartment 42A](07.jpg) | 42 | Furnished interior with cached fixture shadow |
-| [08 · Pump Station](08.jpg) | 92 | Utility tunnel and welding equipment |
+| [07 · Gallery Landing](07.jpg) | 42 | Enamel level marker and exposed utilities |
+| [08 · Mechanical Walk](08.jpg) | 92 | Mechanical gallery and equipment |
 | [09 · Maintenance Deck](09.jpg) | 92 | Cantilevered work bay overlooking the core |
-| [10 · The Commons](10.jpg) | 62 | Distant floors from the bridge |
-| [11 · Pressure Lines](11.jpg) | 92 | Pipe couplings, wear and shut-off valve |
-| [12 · Night Shift](12.jpg) | 92 | Low-light intake fan and work area |
+| [10 · Midlevel Crossing](10.jpg) | 62 | Distant floors from the bridge |
+| [11 · Freight Stair](11.jpg) | 42 | Service helix from the rear transfer landing |
+| [12 · Lower Crossing](12.jpg) | 92 | Approach to the lower central stair from the bridge |
 | [13 · Shaft Lights](13.jpg) | 96 | Lower well and the underside of the spans |
-| [14 · Shift Change](14.jpg) | 42 | Bridge elevation and the double spiral |
+| [14 · Bridge Elevation](14.jpg) | 42 | Bridge elevation and the double spiral |
 
 ## Comparison frames
 
-The [review baseline](baseline/) contains the initial captures at the start of the whole-environment pass, including preliminary work on the stairs. The [previous release](previous/) shows the two study cameras and three fixed viewpoints before those first stair changes. The current WebGL2 cameras 13 and 14 use updated positions and lenses. All other cameras retain the same marks.
+The [review baseline](baseline/) contains the initial captures at the start of the whole-environment pass, including preliminary work on the stairs. The [previous release](previous/) shows the two study cameras and three fixed viewpoints before those first stair changes. Both folders are historical and include people and interiors removed from the current build. Views 7, 8, 11 and 12 now open on the exterior routes listed above.
 
 With the two comparison photographs available locally, recreate the before and after comparison from the project root with
 

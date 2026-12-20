@@ -11,8 +11,8 @@ try {
   const page = await browser.newPage({ viewport: { width: 740, height: 320 } })
   for (const [key, level, name] of [
     ['atrium', '42', 'CENTRAL ATRIUM'],
-    ['gallery', '41', 'HABITATION A'],
-    ['pumps', '92', 'PUMP STATION'],
+    ['gallery', '41', 'RESIDENTIAL WALK'],
+    ['mechanical', '92', 'MECHANICAL WALK'],
   ]) {
     await page.setContent(`<style>
 ${fonts}

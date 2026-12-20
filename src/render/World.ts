@@ -1,5 +1,3 @@
-import { residents } from '../generation/Residents'
-import { LocalShadow } from './LocalShadow'
 import * as THREE from 'three'
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -18,29 +16,23 @@ import {
   yaw,
   color,
   type Spr,
-  type Door,
   type Prop,
   type Solid,
   type Ramp,
 } from '../generation/Builder'
-import { c, A, B, H, R, S, I, count, level, rng, service, angle, elevation } from '../config'
+import { c, A, B, H, R, S, I, count, level, rng, service } from '../config'
 import { signs } from './atlas'
 import { core } from '../generation/Core'
 import { gallery } from '../generation/Gallery'
-import { doorPanel } from '../generation/Rooms'
 type Batch = { group: THREE.Group; solids: Solid[]; ramps: Ramp[]; lod: number }
-type Placed = Door & { group: THREE.Group; progress: number }
 type Model = { geo: THREE.BufferGeometry; mat: THREE.ShaderMaterial; base: THREE.Matrix4 }
 export class World {
-  shadow = new LocalShadow()
   scene = new THREE.Scene()
   cheap!: THREE.ShaderMaterial
   distant!: THREE.ShaderMaterial
   mat!: THREE.ShaderMaterial
   label!: THREE.ShaderMaterial
   decal!: THREE.ShaderMaterial
-  doors: Placed[] = []
-  open = new Set<number>()
   batches = new Map<number, Batch>()
   props = new THREE.Group()
   sprites = new THREE.Group()
@@ -74,55 +66,28 @@ export class World {
     sky.renderOrder = 150
     this.scene.add(sky)
     this.scene.add(this.props, this.sprites)
-    // A closed apartment/service room is a complete occluder. Limit drawing
-    // to its own floor, keeping other groups streamed and ready at the door.
-    this.scene.onBeforeRender = (_r, _s, cam) => {
-      if (this.scene.overrideMaterial) return
-      const f = this.lastLevel,
-        a = angle(f)
-      const p = cam.position,
-        h = p.y - elevation(f)
-      const depth = p.x * Math.sin(a) + p.z * Math.cos(a) - B
-      const cross = p.x * Math.cos(a) - p.z * Math.sin(a)
-      const closed =
-        depth > 0.37 &&
-        depth < (service(f) ? c.outerRadius - B : 7) - 0.16 &&
-        Math.abs(cross) < B * Math.tan(A) - 0.18 &&
-        h > 0.06 &&
-        h < H - 0.76 &&
-        !this.open.has(f) &&
-        this.doors.some((d) => d.id === f && d.progress === 0)
-      for (const [id, b] of this.batches) b.group.visible = !closed || id === f
-    }
   }
   async load(renderer: THREE.WebGLRenderer) {
     const loader = new KTX2Loader()
       .setTranscoderPath(import.meta.env.BASE_URL + 'assets/basis/')
       .detectSupport(renderer)
-    const [baseMaps, surfaces, atlas, lightmap, field] = await Promise.all([
+    const [baseMaps, surfaces, atlas, lightmap] = await Promise.all([
       loader.loadAsync(import.meta.env.BASE_URL + 'assets/textures/stone.ktx2'),
       loader.loadAsync(import.meta.env.BASE_URL + 'assets/textures/surface.ktx2'),
       signs(),
       new THREE.TextureLoader().loadAsync(import.meta.env.BASE_URL + 'assets/lightmaps/arcade.png'),
-      fetch(import.meta.env.BASE_URL + 'assets/lightmaps/bounce.bin').then((r) => r.arrayBuffer()),
     ])
     loader.dispose()
     for (const t of [baseMaps, surfaces]) {
       t.wrapS = t.wrapT = THREE.RepeatWrapping
       t.anisotropy = 1
     }
-    if (field.byteLength !== 14 * 10 * 56 * 4) throw new Error('Invalid room irradiance field')
-    const bounceVolume = new THREE.Data3DTexture(new Uint8Array(field), 14, 10, 56)
-    bounceVolume.minFilter = bounceVolume.magFilter = THREE.LinearFilter
-    bounceVolume.needsUpdate = true
     const uniforms = Object.fromEntries(
       Object.entries({
         baseMaps,
         surfaces,
         signs: atlas,
         lightmap,
-        bounceVolume,
-        roomLength: c.outerRadius - B,
         pierPitch: A * c.structuralColumnInterval,
         R,
         B,
@@ -137,7 +102,6 @@ export class World {
         mech: 0,
       }).map(([key, value]) => [key, { value }]),
     )
-    Object.assign(uniforms, this.shadow.uniforms, { clock: this.time })
     this.cheap = new THREE.ShaderMaterial({
       vertexShader,
       fragmentShader: farShader,
@@ -172,20 +136,16 @@ export class World {
       }
     }
   }
-  async furnish() {
+  async loadGalleryProps() {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     const names = [
       'potted_plant_01',
       'metal_toolbox',
       'wooden_crate_01',
       'propane_tank',
-      'vintage_cabinet_01',
-      'mid_century_lounge_chair',
       'power_box_01',
       'painted_wooden_chair_02',
       'portable_welding_cart',
-      'sofa_02',
-      'industrial_storage_cart',
     ]
     await Promise.all(
       names.map(async (id) => {
@@ -271,7 +231,6 @@ export class World {
         this.dispose(b.group)
         this.batches.delete(id)
       }
-    this.doors = []
     this.detail = []
     const clouds: Spr[] = []
     for (const [id, lod] of [...wanted.entries()].sort(
@@ -282,22 +241,9 @@ export class World {
       const g = new Builder(lod, lod <= 1, q === 0)
       core(g, id)
       gallery(g, id)
-      residents(g, id)
       const group = new THREE.Group()
       g.finish(group, lod >= 3 ? this.distant : q === 0 ? this.cheap : this.mat, this.decal, this.label)
       this.scene.add(group)
-      for (const d of g.doors) {
-        const sliding = new THREE.Group(),
-          panel = new Builder(0, false)
-        doorPanel(panel)
-        panel.finish(sliding, this.mat, this.decal, this.label)
-        sliding.position.copy(d.center)
-        sliding.quaternion.copy(d.q)
-        const progress = this.open.has(id) ? 1 : 0
-        sliding.translateX(progress * 1.54)
-        group.add(sliding)
-        this.doors.push({ ...d, group: sliding, progress })
-      }
       this.batches.set(id, { group, lod, solids: g.solids, ramps: g.ramps })
       this.detail.push(...g.props)
       if (lod < 2) clouds.push(...g.sprites)
@@ -324,14 +270,6 @@ export class World {
   }
   animate(dt: number) {
     this.time.value += dt
-    for (const d of this.doors) {
-      const goal = this.open.has(d.id) ? 1 : 0
-      if (d.progress === goal) continue
-      d.progress = THREE.MathUtils.damp(d.progress, goal, 7, dt)
-      if (Math.abs(d.progress - goal) < 0.002) d.progress = goal
-      d.group.position.copy(d.center)
-      d.group.translateX(d.progress * 1.54)
-    }
   }
   mistMaterial = new THREE.ShaderMaterial({
     uniforms: { clock: this.time },

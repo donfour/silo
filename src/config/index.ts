@@ -21,7 +21,7 @@ export const level = (y: number) => Math.max(1, Math.min(count, Math.round(start
 export const hand = c.stairDirection
 export const angle = (f: number) => ((start - f) % 3) * turn * hand
 export const district = (f: number) =>
-  f > count * 0.69 ? 'Mechanical' : f <= count * 0.38 ? 'Residential' : 'Commons'
+  f > count * 0.69 ? 'Mechanical' : f <= count * 0.38 ? 'Residential' : 'Midlevels'
 export const service = (f: number) =>
   (f % c.maintenanceFloorInterval === 0 && f !== start) || f > count * 0.69
 export const pad = (n: number) => String(n).padStart(2, '0')

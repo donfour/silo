@@ -4,7 +4,7 @@ export function prepare() {
   const { world: w, fx, camera: c } = window
   const scene = w.scene
   const z = w.mat.clone()
-  z.uniforms = { clock: w.time }
+  z.uniforms = {}
   z.colorWrite = false
   z.fragmentShader = 'void main(){gl_FragColor=vec4(1.);}'
   const rp = fx.fx.passes[0],

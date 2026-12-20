@@ -20,18 +20,14 @@ const textures = [
   'metal_grate_rusty',
 ]
 const models = [
-  'industrial_storage_cart',
   'potted_plant_01',
   'potted_plant_02',
   'metal_toolbox',
   'propane_tank',
-  'vintage_cabinet_01',
-  'mid_century_lounge_chair',
   'wooden_crate_01',
   'power_box_01',
   'painted_wooden_chair_02',
   'portable_welding_cart',
-  'sofa_02',
 ]
 async function get(path, f) {
   await mkdir(dirname(path), { recursive: true })

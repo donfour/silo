@@ -40,83 +40,18 @@ export async function signs() {
         for (let m = 0; m < 7; m++) ctx.fillRect(5, 17 + 4 * m, 29 + 19 * Math.cos(j + m), 1.2)
         ctx.restore()
       }
-    } else if (i === 205) {
-      const s = ctx.createLinearGradient(0, 0, 0, 256)
-      s.addColorStop(0, '#74979e')
-      s.addColorStop(1, '#f5d297')
-      ctx.fillStyle = s
-      ctx.fillRect(0, 0, 256, 256)
-      ctx.fillStyle = '#fde4b3'
-      ctx.beginPath()
-      ctx.arc(184, 82, 31, 0, 6.29)
-      ctx.fill()
-      for (let k = 0; k < 4; k++) {
-        ctx.fillStyle = ['#879384', '#576d66', '#314946', '#233737'][k]
-        ctx.beginPath()
-        ctx.moveTo(0, 256)
-        for (let j = 0; j < 260; j++)
-          ctx.lineTo(
-            j,
-            122 +
-              k * 31 +
-              Math.sin(j * 0.03 + k * 7) * 26 +
-              Math.sin(j * 5) * 4 +
-              Math.sin(j * 0.18) * 3,
-          )
-        ctx.lineTo(256, 256)
-        ctx.fill()
-      }
-    } else if (i === 206) {
-      ctx.strokeStyle = '#d0b88b'
-      ctx.lineWidth = 12
-      for (let j = 0; j < 3; j++) {
-        ctx.beginPath()
-        ctx.moveTo(27, 72 + j * 47)
-        ctx.lineTo(128, 118 + j * 47)
-        ctx.lineTo(229, 72 + j * 47)
-        ctx.stroke()
-      }
-      ctx.beginPath()
-      ctx.moveTo(27, 72)
-      ctx.lineTo(128, 26)
-      ctx.lineTo(229, 72)
-      ctx.stroke()
-    } else if (i >= 215 && i <= 217) {
-      ctx.translate(128, 128)
-      ctx.fillStyle = '#dbd5bb'
-      ctx.beginPath()
-      ctx.arc(0, 0, 124, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = '#39291e'
-      for (let k = 0; k <= 40; k++) {
-        ctx.save()
-        ctx.rotate(-2.27 + (4.54 * k) / 40)
-        ctx.fillStyle = k > 32 ? '#a13619' : '#231f1c'
-        ctx.fillRect(-1.6, -112, 3.2, k % 5 ? 10 : 22)
-        ctx.restore()
-      }
-      ctx.font = '700 23px "Barlow Condensed"'
-      ctx.textAlign = 'center'
-      ctx.fillText('P  /  ' + (i - 205), 0, 56)
-      ctx.rotate((i - 216) * 0.92 + 0.26)
-      ctx.fillRect(-3, -99, 6, 130)
-      ctx.beginPath()
-      ctx.arc(0, 0, 10, 0, Math.PI * 2)
-      ctx.fill()
     } else if (i >= 230) text(pad(i - 230), 119, 190)
     else {
       const labels: Record<number, string> = {
-        202: '↑    HABITATION     /     A',
-        203: '↑    PUMP STATION     /     B',
+        202: 'RESIDENTIAL   /   RING',
+        203: 'MECHANICAL   /   RING',
         204: 'CAUTION     •     INTAKE',
-        208: '◀   SLIDE',
         209: 'D E E P W E L L',
         210: '◀   WATER   /   03',
         211: '◀   CENTRAL   CROSSING',
         212: 'DISTRICT   /   WEST',
         213: 'SERVICE   /   04   ▶',
-        214: '↑     COMMONS    /    CANTEEN',
-        218: 'RETURN  ▶',
+        214: 'MIDLEVEL   /   RING',
         219: 'CENTRAL  STAIR',
         220: 'FREIGHT  STAIR',
       }

@@ -1,11 +1,7 @@
 precision highp sampler2DArray;
 uniform sampler2DArray baseMaps, surfaces;
-uniform highp sampler3D bounceVolume;
-uniform float roomLength,pierPitch;
+uniform float pierPitch;
 uniform sampler2D signs, lightmap, propMap;
-uniform highp sampler2D shadowDepth;
-uniform mat4 shadowProjection;
-uniform float shadowEnabled;
 uniform float H,R,B,I,S,bay,limit,mech;
 varying vec3 wp,wn,tint;
 varying vec4 data;
@@ -37,19 +33,7 @@ vec3 illuminate(vec3 delta,vec3 source,vec3 n,vec3 v,vec3 diffuse,float rough,ve
  return (diffuse*(nl+.09)+spec*nl)*source/(.5+ds);
 }
 #include <stair>
-float visibility(vec3 pos){
- if(shadowEnabled<.5)return 1.;
- vec4 coord=shadowProjection*vec4(pos,1.);
- vec3 p=coord.xyz/coord.w*.5+.5;
- if(coord.w<=0.||p.z>=1.||min(p.x,p.y)<.003||max(p.x,p.y)>.997)return 1.;
- float result=0.;
- for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
-   float z=texture2D(shadowDepth,p.xy+vec2(float(i),float(j))*.0025).x;
-   result+=smoothstep(-.0008,.0008,z-p.z+.00104);
- }
- return .22+.78*result/9.;
-}
-float openCone(vec3 eye){return pow(max(0.,dot(eye,normalize(vec3(-.33,-.53,1.)))),8.);}
+
 void main(){
  int id=int(data.x+.5);
  float dist=distance(cameraPosition,wp);
@@ -109,9 +93,6 @@ void main(){
    }
  }else if(id==11){
    rgb=tint*mix(1.44,2.97,smoothstep(B-.5,B+.8,r));
- }else if(id==23){
-    base=tint*(.69+.24*noise(proj*79.)+.21*noise(proj*29.));
-    rough=.91;
  }else if(id==10){
    vec2 st=vuv;
    // Interior mapping behind the glass. Near mullions are real geometry.
@@ -151,7 +132,7 @@ void main(){
  }else{
    int layer=id;
    if(id==21||id==22||id==27)layer=7;
-   if(id==24||id==28||id==30)layer=2;
+   if(id==24||id==28)layer=2;
    if(id==25||id==26)layer=3;
    // Unfold along the circumference instead of restarting the same sample
    // on every small wedge. Riser and tread coordinates meet at the nosing.
@@ -162,7 +143,6 @@ void main(){
    if(id==25)proj=vec2(r,wp.y+theta*5.);
    if(id==26)proj=vec2(theta*r,wp.y+r);
    if(id==28)proj=wp.xz;
-   if(id==23)layer=5;
    if(id==14||id==15||id==16)layer=3;
    if(id==17)layer=7;
    if(id==18)layer=8;
@@ -183,19 +163,6 @@ void main(){
    rough=clamp(surf.b*(layer==2?.63:id==15?.54:.81)+.09,.24,.93);
    if(id==16)rough=.88;
    if(id==17)base=mix(base,tint,.42);
-   if(id==30){
-     vec2 q=(vuv-.5)*vec2(3.32,2.84);
-     vec2 cell=abs(fract(q*vec2(2.65,2.37)+.5)-.5);
-     float diamond=cell.x+cell.y;
-     float border=min(1.66-abs(q.x),1.42-abs(q.y));
-     float trim=1.-smoothstep(.019,.049,abs(diamond-.386));
-     float stripe=smoothstep(.152,.17,border)*(1.-smoothstep(.244,.26,border));
-     float warp=noise(proj*vec2(125.,28.))*.27+noise(proj*14.)*.23;
-     base=mix(tint,vec3(.087,.077,.053),stripe+trim*.52);
-     base=mix(base,vec3(.471,.328,.174),trim*.29+.44*(1.-smoothstep(.03,.12,diamond)));
-     base*=.59+warp+.19*noise(proj*343.);
-     rough=.97;
-   }
    if(id==24) {
      float up=step(.62,n.y);
      float traffic=smoothstep(.18,.95,min(r-I,S-r));
@@ -335,48 +302,6 @@ void main(){
   vec3 b=outD*((r<R+.49?R-.69:R+1.75)-r)-side*pier*r+vec3(0.,2.86-y,0.);
   rgb+=illuminate(b,amber*2.09,n,v,albedo,rough,F);
   rgb*=mix(1.,.39,smoothstep(H-1.14,H-.41,y));
-  if(wall>B+.34){
-   float depth=wall-B;
-   vec3 localZ=outD*cos(phi)-side*sin(phi);
-   vec3 localX=side*cos(phi)+outD*sin(phi);
-   float w=B*tan(bay*.5)-.11;
-   float L=mix(7.,roomLength,mech);
-   vec3 coord=vec3(.5+x/(2.*w),y/(H-.71),(.5*mech+.5*clamp(depth/L,.019,.981)));
-   vec3 bounce=texture(bounceVolume,coord).rgb;
-   bounce*=bounce;
-   rgb=base*(bounce*.83+vec3(.015,.019,.024))*(.74+.26*contact);
-   float vis=visibility(wp+n*.012);
-   if(mech>.5){
-     vec3 utility=localZ*(3.94-depth)+localX*(2.02-x)+vec3(0.,2.06-y,0.);
-     rgb+=illuminate(utility,amber*1.92,n,v,albedo,rough,F);
-     for(int j=0;j<4;j++){
-       float dz=2.+3.89*float(j);
-       vec3 src=localZ*(dz-depth)+localX*(clamp(x,-.48,.48)-x)+vec3(0.,3.08-y,0.);
-       float light=(.12+.88*smoothstep(-.22,.42,src.y))*(.21+.79*vis);
-       rgb+=illuminate(src,(j==2?amber*1.57:sky*(j==3?4.95:6.21))*light,n,v,albedo,rough,F);
-     }
-   }else{
-     vec3 src=localZ*(4.49-depth)+localX*(.33-x)+vec3(0.,2.65-y,0.);
-     vec3 entry=localZ*(1.43-depth)+localX*(-.59-x)+vec3(0.,2.65-y,0.);
-     vec3 table=localZ*(6.23-depth)+localX*(2.29-x)+vec3(0.,1.52-y,0.);
-     vec3 warm=vec3(1.,.638,.365);
-     float shade=.245+.755*smoothstep(-.24,.86,src.y);
-     rgb+=illuminate(src,warm*4.32*shade*vis,n,v,albedo,rough,F);
-     rgb+=illuminate(entry,warm*2.13*shade,n,v,albedo,rough,F);
-     rgb+=illuminate(table,amber*1.31,n,v,albedo,rough,F);
-     rgb+=base*vec3(.021,.046,.077)*exp(-abs(depth)*.34);
-   }
-
-   float trim=min(abs(abs(x)-w),abs(L-depth));
-   if(metal>.16){
-     vec3 ray=reflect(-v,n);
-     vec3 reflected=vec3(.056,.067,.079)*(.25+.75*smoothstep(-.11,.63,ray.y));
-     float bars=exp(-abs(fract((depth+ray.z*1.25)/3.89)-.51)*12.);
-     rgb+=F*reflected*(1.-rough)*(.3+bars*2.54);
-   }
-   float edge=abs(n.y)>.66?trim: min(min(abs(y),abs(H-.71-y)),max(abs(abs(x)-w),abs(L-depth)));
-   rgb*=.55+.45*smoothstep(.015,.38,edge);
-  }
  }else{
   float along=mod(theta+PI,2.*PI/3.)-PI/3.;
   float lane=mod(theta+PI/9.,2.*PI/9.)-PI/9.;
@@ -397,7 +322,7 @@ void main(){
  }
  if(r>R-.8){
    float edge=min(abs(y-.01),abs(y-H+.64));
-   float wallDistance=wall<B?abs(B-.13-wall):min(abs(abs(x)-B*tan(bay*.5)+.2),abs(B+6.78-wall));
+   float wallDistance=abs(B-.13-wall);
    float seam=mix(wallDistance,edge,sat(1.-abs(n.y)));
    float pierD=length(vec2(max(abs(mod(theta,2.*bay)-bay*.5)*r-.6,0.),max(abs(r-R-.56)-.85,0.)));
    float foot=min(seam,mix(5.,pierD,sat(n.y)));
@@ -460,7 +385,7 @@ void main(){
   }
   vec3 key=rgb*mix(.032,.92,street*street);
   if(r<I+1.4) key+=rgb*.047*max(0.,dot(n,outD));
-  if(r<S+1.49 && id!=23){
+  if(r<S+1.49){
     float body=id==24?.47:id==25?.31:id==26?.51:id==21?.38:id==1?.45:1.;
     if(r>S-.2 && id==21)body=.016;
     key+=body*stairLight(wp,n,v,albedo,F,rough,float(id),r,theta);
@@ -473,18 +398,12 @@ void main(){
       key+=F*(id==25?.098:.43)*(hue*(.09+.85*high+.54*band)+vec3(.12,.079,.043)*max(0.,-dot(refl,outD)));
     }
   }
-  if(id==23){
-    ceramic*=1.59;
-    ceramic+=base*vec3(.093,.114,.124)*max(0.,n.y);
-    ceramic*=.88+.16*noise(proj*vec2(17.,51.)+q);
-    ceramic+=base*vec3(.35,.29,.22)*max(0.,dot(n,normalize(vec3(-.25,1.,-.35))))*pow(1.-sat(dot(n,v)),1.3);
-  }
   if(id==21 && r>S+.11 && r<R-.52){
     float seam=abs(fract((r-S)/1.84)-.5);
     ceramic*=.8+.2*smoothstep(.0,.019,seam);
     ceramic*=.87+.16*noise(proj*.94);
   }
-  if(r<S+2. && id!=23){
+  if(r<S+2.){
     float facing=sat(dot(outD,n));
     float lip=smoothstep(.96,1.,facing);
     ceramic+=.02*base*lip;

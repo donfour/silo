@@ -16,7 +16,6 @@ export class Walker {
   private sim!: RAPIER.World
   private body!: RAPIER.Collider
   private control!: RAPIER.KinematicCharacterController
-  private gates = new Map<number, RAPIER.Collider>()
   private phase = 0
   private eyeOffset = c.playerEyeHeight - 0.87
   constructor(
@@ -28,19 +27,14 @@ export class Walker {
   rebuild() {
     this.sim?.free()
     this.sim = new RAPIER.World(vec())
-    this.gates.clear()
     for (const b of this.world.solids()) {
       const p = b.center,
         d = b.size
-      const coll = this.sim.createCollider(
+      this.sim.createCollider(
         RAPIER.ColliderDesc.cuboid(d.x * 0.5, d.y * 0.5, d.z * 0.5)
           .setRotation(b.q)
           .setTranslation(p.x, p.y, p.z),
       )
-      if (b.door !== undefined) {
-        this.gates.set(b.door, coll)
-        coll.setEnabled(!this.world.open.has(b.door))
-      }
     }
     for (const b of this.world.batches.values())
       for (const ramp of b.ramps) {
@@ -85,29 +79,6 @@ export class Walker {
       this.home.copy(this.pos)
       this.fly = true
     } else this.set(this.home)
-  }
-  door() {
-    const v = this.camera.getWorldDirection(vec())
-    return this.world.doors.find(
-      (d) =>
-        d.center.distanceToSquared(this.pos) < 6.25 &&
-        v.dot(d.center.clone().sub(this.pos).normalize()) > 0.39,
-    )
-  }
-  interact() {
-    const d = this.door()
-    if (!d) return
-    const opening = !this.world.open.has(d.id)
-    if (
-      !opening &&
-      Math.abs(d.center.clone().sub(this.pos).applyQuaternion(d.q.clone().invert()).z) < 0.55
-    )
-      return
-    if (opening) this.world.open.add(d.id)
-    else this.world.open.delete(d.id)
-    this.gates.get(d.id)?.setEnabled(!opening)
-    this.sim.step()
-    return true
   }
   clear() {
     this.keys.clear()

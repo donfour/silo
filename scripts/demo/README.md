@@ -1,6 +1,6 @@
 # Recording the Deepwell tour
 
-The eight shots use the original city configuration. They render the actual Three.js scene in Firefox with the HUD hidden and sample a scripted camera at 24 fps. The apartment scene activates the door through the in-game interaction and sets its animation time explicitly. The stair and aerial shots are directed camera moves. They do not measure player physics or real-time frame rate.
+The eight shots use the original city configuration. They render the actual Three.js scene in Firefox with the HUD hidden and sample a scripted camera at 24 fps. The camera follows the level 42 bridge to its wall marker and continues on the mechanical gallery at level 92. The stair and aerial shots are directed camera moves. They do not measure player physics or real-time frame rate.
 
 ## Capture
 
@@ -24,14 +24,14 @@ bash scripts/demo/render.sh
 The encoder writes `Deepwell-Demo.mp4` in the project root. Provide an absolute path with `OUT` to change the output. Intermediate frames and sound are in `.local/demo`. Allow at least 600 MB of free space. The scripts replace their previous outputs.
 
 - `BASE` sets the URL of the served build. Use `HEADLESS=1` only if Firefox provides WebGL2 in headless mode. `CHROMIUM` can point at a local Chromium executable for the title layers.
-- `RESUME=1` skips complete shots after an interrupted capture. `SHOTS=4,5` renders just the doorway and pump station. Use `PREPASS=0` to skip the optional depth prepass on the city geometry.
+- `RESUME=1` skips complete shots after an interrupted capture. `SHOTS=4,5` renders just the gallery landing and mechanical walk. Use `PREPASS=0` to skip the optional depth prepass on the city geometry.
 - `tour.mjs` defines the paths and durations. Adjust coordinates if the seed or architectural dimensions change. When retiming shots, adjust the sound cues, chapter fades and keyframes too.
-- `sound.py` synthesizes an original stereo mix using the transformer frequencies from the game, reverberated boot steps, a sliding door, pump noise and a restrained tonal bed. The video sound is produced offline.
+- `sound.py` synthesizes an original stereo mix using the transformer frequencies from the game, reverberated boot steps, machinery and a restrained tonal bed. The video sound is produced offline.
 - `labels.mjs` uses the app wordmark and the bundled fonts. All scene artwork comes from the application. See the main asset license file.
 
 ## Checks
 
-Inspect the resulting MP4 including the transition onto the stairs, the door at 15 seconds, the pump room cut at 19.25 seconds and the last tilt up the shaft. Confirm that the video decodes and has 720 frames.
+Inspect the resulting MP4 including the transition onto the stairs, the landing at 15 seconds, the mechanical gallery cut at 19.25 seconds and the last tilt up the shaft. Confirm that the video decodes and has 720 frames.
 
 ```sh
 ffmpeg -v error -xerror -i Deepwell-Demo.mp4 -f null -

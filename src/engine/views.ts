@@ -34,8 +34,8 @@ export const views = [
   view('Spiral Stair', start, hand * 0.23, 5.45, eye, hand * 4.35, 4.61, 2.4),
   view('Concrete & Steel', start, 0.21, R + 2.32, eye, 2.51, R + 0.52, 1.79),
   view('Residential Walk', upper, -0.91, R + 2.38, eye, 10, R + 1, 0.92),
-  view('Apartment ' + start + 'A', start, -0.64, B + 0.8, eye, 0.42, B + 5.23, 1.19),
-  view('Pump Station', deep, 0.12, B + 1, eye, -0.28, B + 9, 1.36),
+  view('Gallery Landing', start, 0.64, R - 0.6, eye, 0, B, 1.62, false, 59),
+  view('Mechanical Walk', deep, -0.46, R + 2.34, eye, -10, R + 0.62, 1.75),
   {
     name: 'Maintenance Deck',
     f: deep,
@@ -44,9 +44,9 @@ export const views = [
     fly: false,
     lens: c.cameraFov,
   },
-  view('The Commons', deck, -1.54, 9.82, eye, -9, 2.31, -12),
-  view('Pressure Lines', deep, 0.49, B + 2, eye, 2.32, B + 2.91, 1.46),
-  view('Night Shift', deep, -1, B + 9, eye, 0.41, B + 14, 1.38),
+  view('Midlevel Crossing', deck, -1.54, 9.82, eye, -9, 2.31, -12),
+  view('Freight Stair', start, -hand * 0.25, -5.45, eye, -hand * 4.35, -4.61, 2.4),
+  view('Lower Crossing', deep, 0.48, R - 3.15, eye, -1, 3.55, 2.33, false, 58),
   // Paired 2:1 cinematography studies. The free camera can leave either mark.
   view(
     'Shaft Lights',
@@ -61,5 +61,5 @@ export const views = [
     60,
     0.138,
   ),
-  view('Shift Change', start, 13.36, 5.8, 6.467, 0, 10.8, 3.4, true, 41, 0.015),
+  view('Bridge Elevation', start, 13.36, 5.8, 6.467, 0, 10.8, 3.4, true, 41, 0.015),
 ]

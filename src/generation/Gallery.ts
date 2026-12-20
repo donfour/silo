@@ -37,7 +37,7 @@ import {
   yaw,
   vec,
 } from './Builder'
-import { suite, commons, workshop, fan, pipeBank, chair, planter, notice } from './Rooms'
+import { fan, pipeBank, chair, planter, notice } from './GalleryProps'
 
 export function gallery(g: Builder, f: number) {
   const a = angle(f),
@@ -55,8 +55,7 @@ export function gallery(g: Builder, f: number) {
       r = rng(c.seed + f * 349 + j * 19),
       isPier = (j * 2) % c.structuralColumnInterval === 0
     const tint = tech ? 0x938676 : [wall, 0x8e8e7e, 0xa9a296, cement][Math.floor(r() * 4)]
-    const open = j === 0 && l < 2,
-      light = r() < 0.59 || j === 0,
+    const light = r() < 0.59 || j === 0,
       fluor = r() < (tech ? 0.34 : 0.14),
       lamp = fluor ? cool : hot
     const winTint = [0xffbf84, 0xffc688, 0xffdb9b, 0xe7c08c, 0xb6d7ca, 0xf0b772][Math.floor(r() * 6)]
@@ -91,10 +90,8 @@ export function gallery(g: Builder, f: number) {
       if (!l) g.wedge(b, 2 * A, y + 0.012, R + 0.59, R + 0.68, 0.009, M.Yellow, gold)
     }
     g.solid(b, 0, y - 0.245, R + W / 2, w + 0.18, 0.5, W + 0.16)
-    if (!open) {
-      g.block(b, 0, y + H / 2, B + 0.21, w + 0.12, H, 0.42, M.Panel, tint)
-      g.solid(b, 0, y + H / 2, B + 0.21, w + 0.12, H, 0.52)
-    }
+    g.block(b, 0, y + H / 2, B + 0.21, w + 0.12, H, 0.42, M.Panel, tint)
+    g.solid(b, 0, y + H / 2, B + 0.21, w + 0.12, H, 0.52)
     if (l < 4) {
       if (deck && j === bays - 2) platform(g, b, y)
       else if (j !== 0 && !back) {
@@ -181,7 +178,7 @@ export function gallery(g: Builder, f: number) {
       pier(g, b + A, y, f, tech)
     } else if (l < 3) {
       g.block(b + A, 0, y + H * 0.5, B - 0.06, 0.52, H, 0.47, M.Form, cement)
-      if (l < 2) pipeBank(g, b + A, 0, y, B - 0.31, H, false)
+      if (l < 2) pipeBank(g, b + A, 0, y, B - 0.31, H)
     }
     if (l <= 2) {
       // The recessed entry skirting, ceiling beams, supply and return runs.
@@ -201,13 +198,12 @@ export function gallery(g: Builder, f: number) {
           k === 2 ? vermilion : iron,
         )
       }
-      if (!open) {
-        g.block(b, 0, y + 0.49, B - 0.05, w, 0.98, 0.14, M.Plaster, color)
-        g.block(b, 0, y + 0.15, B - 0.108, w, 0.29, 0.15, M.Steel, dark)
-        g.block(b, 0, y + 1.01, B - 0.11, w, 0.065, 0.082, M.Paint, 0x806445)
-      }
+      g.block(b, 0, y + 0.49, B - 0.05, w, 0.98, 0.14, M.Plaster, color)
+      g.block(b, 0, y + 0.15, B - 0.108, w, 0.29, 0.15, M.Steel, dark)
+      g.block(b, 0, y + 1.01, B - 0.11, w, 0.065, 0.082, M.Paint, 0x806445)
     }
-    if (!open) {
+    if (j === 0) landingWall(g, b, y, f, tech, w)
+    else {
       if (l < 3) entrance(g, b, y, j, color)
       if (tech && j % 3 === 1 && l < 2) fan(g, b, 0.85, y + 1.95, B - 0.28, 1.59)
       else windowBay(g, b, y, winTint, lit, r(), w)
@@ -264,9 +260,6 @@ export function gallery(g: Builder, f: number) {
     }
   }
   if (l < 2) {
-    if (tech) workshop(g, a, y, f)
-    else if (district(f) === 'Commons') commons(g, a, y, f)
-    else suite(g, a, y, f)
     for (let j = 0; j < N / 2; j++)
       g.wedge(a + j * 2 * A, 2 * A, y + H / 2, c.outerRadius, c.outerRadius + 0.75, H, M.Form, wall)
   }
@@ -275,6 +268,45 @@ export function gallery(g: Builder, f: number) {
     const cy = y + (f === 1 ? H : 0)
     g.tube(0, 0, cy - 0.28, 0, (B + 1) * 2, 0.55, M.Floor, wall)
     g.solid(0, 0, cy - 0.28, 0, R * 2, 0.55, R * 2)
+  }
+}
+
+// End each primary bridge with a level marker on the continuous gallery wall.
+function landingWall(g: Builder, a: number, y: number, f: number, tech: boolean, width: number) {
+  if (g.lod > 2) return
+  const housing = district(f) === 'Residential'
+  const enamel = tech ? 0x924729 : housing ? 0x516658 : 0x40596a
+  g.block(a, 0, y + 1.99, B - 0.084, 1.72, 1.83, 0.17, M.Steel, dark)
+  g.block(a, 0, y + 1.99, B - 0.169, 1.64, 1.75, 0.044, M.Paint, enamel)
+  g.sign(a, 0, y + 2.13, B - 0.197, 1.2, 1.32, f)
+  g.sign(a, 0, y + 1.31, B - 0.197, 1.35, 0.22, tech ? 203 : housing ? 202 : 214)
+  g.solid(a, 0, y + 1.45, B - 0.1, width, 2.9, 0.26)
+  if (g.lod === 2) return
+  g.block(a, 0, y + 3.02, B - 0.22, 1.8, 0.111, 0.51, M.Steel, iron)
+  g.block(a, 0, y + 2.948, B - 0.33, 1.31, 0.056, 0.107, M.Bulb, hot)
+  for (const side of [-1, 1]) {
+    for (const h of [1.2, 2.78])
+      g.line(
+        a,
+        side * 0.735,
+        y + h,
+        B - 0.163,
+        side * 0.735,
+        y + h,
+        B - 0.216,
+        0.041,
+        M.Aluminium,
+        steel,
+      )
+    if (width < 5) continue
+    const u = side * (width / 2 - 0.81)
+    pipeBank(g, a, u, y, B - 0.315, H)
+    g.solid(a, u, y + 1.5, B - 0.26, 0.62, 3, 0.39)
+    for (const h of [0.42, 1.97, 3.08]) g.block(a, u, y + h, B - 0.1, 0.72, 0.096, 0.25, M.Steel, iron)
+    if (width < 5.8) continue
+    g.block(a, side * 1.34, y + 2.28, B - 0.069, 0.64, 0.88, 0.14, M.Steel, dark)
+    for (let i = 0; i < 10; i++)
+      g.block(a, side * 1.34, y + 1.936 + 0.076 * i, B - 0.14, 0.57, 0.031, 0.109, M.Steel, iron)
   }
 }
 

@@ -41,7 +41,6 @@ try {
           c.fov = view.lens - 1.24 * t
           c.updateProjectionMatrix()
           w.time.value = i * 4 + j / fps
-          w.shadow.update(r, w, c.position)
           fx.draw()
           return r.domElement.toDataURL('image/jpeg', 0.97).split(',')[1]
         },

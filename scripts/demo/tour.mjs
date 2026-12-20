@@ -1,8 +1,8 @@
 // Eight camera paths through the default city. x and z are local to a radial bay.
 // Lowercase coordinates place the lens, uppercase coordinates set the focus point.
 export const times = [4, 3.75, 3.25, 3.5, 4.75, 3.5, 3.5, 3.75]
-export function path(shot, u, time) {
-  const { sin, cos, PI, hypot } = Math
+export function path(shot, u) {
+  const { sin, PI } = Math
   const p = u - (0.38 * sin(2 * PI * u)) / (2 * PI),
     s = p * p * (3 - 2 * p)
   const bob = (walked) => 0.012 * sin(walked * 8.48)
@@ -49,32 +49,12 @@ export function path(shot, u, time) {
       return base(41, a, 0, 1.702 + bob(p * 7.11), r, 8.8, 1.25, 18.0 + 2.81 * s, 68)
     }
     case 4: {
-      const d = 5.25 * (1 - (1 - u) ** 1.41)
-      return base(
-        41,
-        f(41),
-        -0.06 - 0.48 * s,
-        1.686 + bob(d) - 0.09 * s,
-        19.54 + d,
-        0.1 + 0.58 * s,
-        1.66 - 0.34 * s,
-        28.1,
-        67,
-      )
+      const d = 3.47 * p
+      return base(42, 0, 0.66 - 0.91 * s, 1.71 + bob(d), 16.28 + d, 0, 1.59 + 0.32 * s, 22.6, 60)
     }
     case 5: {
-      const d = 6.6 * p
-      return base(
-        92,
-        f(92),
-        0.23 - 0.56 * s,
-        1.63 + bob(d),
-        23.54 + d,
-        1.85 - 2.3 * s,
-        1.38 + 0.08 * s,
-        26.85 + d,
-        68,
-      )
+      const a = f(92) - 0.225 * p
+      return base(92, a, 0, 1.71 + bob(p * 4.58), 20.34, -9, 1.47, 18.72, 68)
     }
     case 6: {
       return base(

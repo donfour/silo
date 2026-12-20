@@ -1,5 +1,7 @@
 # Photographic review
 
+> This review documents [the earlier build](https://github.com/donfour/silo/tree/c3b7238). The current [exterior views](../screenshots/README.md) omit people and interiors. View 14 is now called Bridge Elevation.
+
 ## Scope and evidence
 
 The two Apple publicity photographs linked in [camera studies](studies.md) establish appearance. In the first, the axes of the columns converge near 53% of image width and 18% of height. The second has a foreground column lamp near 7% of width, bridge rails at about 70–85% of height, and windows and columns that give three distinct depth planes. These are approximate image observations. There is no calibrated lens, matching depth, shared camera track, physical survey, exposure metadata, HDR bracket, illumination probe or lighting plan. Only the two composition views have photographic targets. The other views test continuity and artistic extrapolation.
@@ -51,8 +53,8 @@ The [measurement series](metrics.json) and difference maps use display-referred 
 
 | View | Reference mean | Initial mean | Final mean | Initial → final MAE | Initial → final SSIM |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [Shaft Lights](../screenshots/13.jpg) · [heatmap](error-13.png) | 24.27 | 23.98 | 23.30 | 17.40 → 16.01 | 0.5029 → 0.5040 |
-| [Shift Change](../screenshots/14.jpg) · [heatmap](error-14.png) | 40.79 | 45.21 | 40.92 | 17.73 → 14.33 | 0.5345 → 0.5835 |
+| [Shaft Lights](https://github.com/donfour/silo/blob/c3b7238/screenshots/13.jpg) · [heatmap](error-13.png) | 24.27 | 23.98 | 23.30 | 17.40 → 16.01 | 0.5029 → 0.5040 |
+| [Shift Change](https://github.com/donfour/silo/blob/c3b7238/screenshots/14.jpg) · [heatmap](error-14.png) | 40.79 | 45.21 | 40.92 | 17.73 → 14.33 | 0.5345 → 0.5835 |
 
 The overhead photograph shows a series of broad curved junctions. The two routes in Deepwell meet the galleries at different intervals, producing different junction positions, a more prominent core and a regular lattice of lamps. The final shaft remains a little dark. Pass 1 scored higher on that image alone at 0.5272 SSIM. Its flatter bridge undersides, uniform window frames, stair collision issue and lack of interior bounce made it weaker in motion and up close. The final choice prioritizes navigability and multi-angle consistency. Shift Change comes closer in color and placement. Its nearest lamp is still too broad, the bridge and parapet shapes differ, and the people and repeated bays are visibly synthetic.
 
@@ -60,7 +62,7 @@ The overhead photograph shows a series of broad curved junctions. The two routes
 
 Scanned surfaces remain in the two local KTX2 arrays. Repeating material details are broken up by orientation, casting seams, height, floor-dependent offsets, occupancy, wear and variable roughness. Handrails, tread edges, frame returns, pipe couplers, gauge housings, guards and lantern ribs have geometric profiles. The glass shader approximates reflections. It cannot show the interior of every apartment. The landing numbers, door controls and panels are original to Deepwell.
 
-The room solver in [bounce.mjs](../scripts/assets/bounce.mjs) subdivides each envelope into diffuse patches, computes three reflections and integrates the result on two 14 × 10 × 28 grids. A square-root encoding preserves shadow detail in the small packed volume. Shaders reconstruct indirect color using trilinear filtering and add direct fixture light and contact shadows. Movable furniture does not participate in this bake. The arcade uses the original Cycles bake, while the shaft uses analytic illumination, scattering and occlusion. Airborne dust and glow use instanced volumes with intensity evaluated from each ray's distance from the volume center. These approximations allow the player to leave either study position. The HDR post chain uses half-float color where available, contact shading, restrained bloom, ACES filmic tone mapping, lens filtering at High and above, FXAA and display output.
+The room solver in [bounce.mjs](https://github.com/donfour/silo/blob/c3b7238/scripts/assets/bounce.mjs) subdivides each envelope into diffuse patches, computes three reflections and integrates the result on two 14 × 10 × 28 grids. A square-root encoding preserves shadow detail in the small packed volume. Shaders reconstruct indirect color using trilinear filtering and add direct fixture light and contact shadows. Movable furniture does not participate in this bake. The arcade uses the original Cycles bake, while the shaft uses analytic illumination, scattering and occlusion. Airborne dust and glow use instanced volumes with intensity evaluated from each ray's distance from the volume center. These approximations allow the player to leave either study position. The HDR post chain uses half-float color where available, contact shading, restrained bloom, ACES filmic tone mapping, lens filtering at High and above, FXAA and display output.
 
 Max keeps the drawing buffer at 1.5 times the CSS width and height, including in motion. It requests 8× anisotropic filtering where supported. High reduces resolution on slower devices. Neither preset recovers the off-camera set, production lights or lens response. The twelve other views show original interpretations of habitable rooms, utility spaces and the routes between them.
 

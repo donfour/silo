@@ -1,5 +1,4 @@
 import { bridgeWeb, port, strip } from './Profiles'
-import { resident } from './Residents'
 import * as THREE from 'three'
 import { railH } from '../config'
 export const { sin, cos, PI, tan } = Math
@@ -31,14 +30,12 @@ export const enum M {
   Lantern,
   Parapet,
   Pier,
-  Cloth,
-  Tread,
+  Tread = 24, // Keep material IDs in sync with the city shaders.
   Nosing,
   Grip,
   Drum,
   Coping,
   Strip,
-  Rug,
 }
 export const iron = 0x63584d,
   dark = 0x292d2d,
@@ -52,25 +49,10 @@ export const iron = 0x63584d,
 export const hot = 0xffc47a,
   white = 0xffe0ae,
   cool = 0xaadbd9
-type Shape =
-  | 'ring'
-  | 'port'
-  | 'strip'
-  | 'web'
-  | 'block'
-  | 'pipe'
-  | 'plane'
-  | 'disc'
-  | 'bulb'
-  | 'shade'
-  | 'shaft'
-  | 'worker'
-  | 'porter'
-  | 'coat'
+type Shape = 'ring' | 'port' | 'strip' | 'web' | 'block' | 'pipe' | 'plane' | 'disc' | 'bulb' | 'shaft'
 type Instance = { matrix: THREE.Matrix4; tint: THREE.Color; info: number[] }
-export type Solid = { center: THREE.Vector3; q: THREE.Quaternion; size: THREE.Vector3; door?: number }
+export type Solid = { center: THREE.Vector3; q: THREE.Quaternion; size: THREE.Vector3 }
 export type Ramp = { positions: Float32Array; index: Uint32Array }
-export type Door = { id: number; center: THREE.Vector3; q: THREE.Quaternion; kind: string }
 export type Prop = { id: string; pos: THREE.Vector3; angle: number; size: number }
 export type Spr = { pos: THREE.Vector3; radius: number; color: number; power: number; mist: boolean }
 const colorCache = new Map<number, THREE.Color>()
@@ -92,17 +74,12 @@ const shapes = {
   plane: new THREE.PlaneGeometry(),
   disc: new THREE.CircleGeometry(0.5, 20),
   bulb: new THREE.SphereGeometry(0.5, 10, 6),
-  worker: resident(0),
-  porter: resident(1),
-  coat: resident(2),
   shaft: new THREE.CylinderGeometry(0.5, 0.5, 1, 24),
-  shade: new THREE.CylinderGeometry(0.23, 0.5, 1, 12),
 }
 export class Builder {
   entries = new Map<string, Instance[]>()
   solids: Solid[] = []
   ramps: Ramp[] = []
-  doors: Door[] = []
   props: Prop[] = []
   sprites: Spr[] = []
   constructor(
@@ -161,23 +138,12 @@ export class Builder {
       dy / h,
     )
   }
-  solid(
-    a: number,
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    h: number,
-    d: number,
-    slope = 0,
-    door?: number,
-  ) {
+  solid(a: number, x: number, y: number, z: number, w: number, h: number, d: number, slope = 0) {
     if (this.physics)
       this.solids.push({
         center: radial(a, z, y, x),
         size: vec(w, h, d),
         q: yaw(a).multiply(new THREE.Quaternion().setFromAxisAngle(vec(0, 0, 1), slope)),
-        door,
       })
   }
   tube(a: number, x: number, y: number, z: number, d: number, h: number, m: M, t: number) {

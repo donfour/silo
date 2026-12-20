@@ -23,9 +23,9 @@ vec3 veil(vec3 c, vec3 pos, float id){
  float reflected=skirt*(.42+.58*max(0.,facing))*(.65+.35*cos(pos.y*.76+pos.z*.38));
  float luminous=step(19.5,id)*(1.-step(20.5,id));
  float window=(1.-smoothstep(.0,1.,abs(id-10.)));
- float house=smoothstep(B-.75,B+.7,r);
+ float facade=smoothstep(B-.75,B+.7,r);
  vec3 tint=mix(vec3(.81,.82,.91),vec3(.865,.869,.86),deep);
- c*=mix(tint,vec3(1.),max(house,window));
+ c*=mix(tint,vec3(1.),max(facade,window));
  if(luminous>.5){
     // Fresnel transmission through cast opal diffusers.
     float lit=mix(.762,1.078,deep);
@@ -42,9 +42,9 @@ vec3 veil(vec3 c, vec3 pos, float id){
     float shield=smoothstep(12.,52.,abs(h))*(1.-.26*smoothstep(7.,22.,route));
     c*=mix(1.17,1.045-.79*shield,deep);
  }
- // Scattered blue-green fill in the higher inhabited decks. Shield the
- // adjacent rooms so their practicals remain the dominant source.
- float fill=(1.-deep)*(1.-house);
+ // Scattered blue-green fill in the upper galleries. Keep the
+ // color of practical lights at the outer wall.
+ float fill=(1.-deep)*(1.-facade);
  vec3 outColor=mix(c,air,1.-exp(-extinction));
  outColor+=fill*vec3(.0024,.0037,.0042)*(.53+.47*light);
  outColor*=1.-.123*fill*smoothstep(.017,.057,outColor.g)*(1.-smoothstep(.106,.29,outColor.g));

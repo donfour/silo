@@ -3,7 +3,7 @@ import type { World } from './World'
 import { B, start, elevation, angle } from '../config'
 import { radial } from '../generation/Builder'
 
-// Supply a local reconstruction in Y-up metres, centered at the rear of the first suite.
+// Supply a local reconstruction in Y-up metres, centered 1 m from the start gallery wall.
 export async function loadScan(
   name: string,
   world: World,
@@ -18,7 +18,7 @@ export async function loadScan(
     raycastable: false,
   })
   await scan.initialized
-  scan.position.copy(radial(angle(start), B + 5.8, elevation(start)))
+  scan.position.copy(radial(angle(start), B - 1, elevation(start)))
   world.scene.add(spark, scan)
   refresh()
 }

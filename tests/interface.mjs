@@ -41,6 +41,17 @@ try {
     assert.equal(await page.locator('h1').textContent(), 'The Crown')
     await page.click('#prev')
     await page.click('#index')
+    assert.equal(await page.locator('#use').count(), 0)
+    assert.equal(await page.locator('.view').count(), 14)
+    assert.doesNotMatch(await page.locator('#content').innerText(), /apartment|canteen|pump station/i)
+    for (const [i, name] of [
+      [6, 'Gallery Landing'],
+      [7, 'Mechanical Walk'],
+      [10, 'Freight Stair'],
+      [11, 'Lower Crossing'],
+    ]) {
+      assert.ok((await page.locator('[data-n="' + i + '"]').innerText()).includes(name))
+    }
     await page.click('[data-n="3"]')
     assert.equal(await page.locator('h1').textContent(), 'Spiral Stair')
     await page.click('#settings')

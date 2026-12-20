@@ -68,7 +68,6 @@ const ui = new UI({
     renderer.toneMappingExposure = v
     dirty = true
   },
-  interact,
 })
 if (qa && !params.has('hud')) document.body.classList.add('clean')
 function resize() {
@@ -116,15 +115,8 @@ function visit(i: number) {
   if ('roll' in v && v.roll) camera.rotateZ(v.roll)
   if (qa) {
     world.animate(0)
-    world.shadow.update(renderer, world, camera.position)
     fx.draw()
     return { ...renderer.info.render }
-  }
-}
-function interact() {
-  if (walker.interact()) {
-    ui.sound.impact(true)
-    lastInput = performance.now()
   }
 }
 function start() {
@@ -192,7 +184,6 @@ document.onkeydown = (e) => {
   }
   if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault()
   walker.keys.add(e.code)
-  if (!e.repeat && e.code === 'KeyE') interact()
   if (!e.repeat && e.code === 'KeyF') {
     walker.toggleFly()
     ui.hint(walker.fly ? 'Fly mode   ·   Space / Q   Rise / descend' : 'Walking')
@@ -229,8 +220,7 @@ function frame(now: number) {
   if (document.hidden) return
   const moving =
     ui.active &&
-    (world.doors.some((d) => Math.abs(d.progress - Number(world.open.has(d.id))) > 0.002) ||
-      walker.keys.size > 0 ||
+    (walker.keys.size > 0 ||
       walker.stick.lengthSq() > 0 ||
       walker.velocity.x ** 2 + walker.velocity.z ** 2 > 0.001 ||
       now - lastInput < 750 ||
@@ -244,17 +234,9 @@ function frame(now: number) {
   if (ui.active) {
     walker.advance(dt)
     ui.sound.update(camera, walker.step)
-    const d = walker.door()
-    ui.status(
-      world.lastLevel,
-      walker.fly,
-      d
-        ? (touch ? 'Tap' : '[ E ]') + '   ' + (world.open.has(d.id) ? 'Close' : 'Open') + '   ' + d.kind
-        : '',
-    )
+    ui.status(world.lastLevel, walker.fly)
   }
   world.animate(dt)
-  world.shadow.update(renderer, world, camera.position)
   fx.draw()
   dirty = false
   if (ui.active || !meter.hidden) {
@@ -285,10 +267,9 @@ async function init() {
   choose(quality)
   const i = Math.min(views.length - 1, Math.max(0, parseInt(params.get('view') ?? '1') - 1 || 0))
   if (!qa) visit(i)
-  const models = world.furnish()
+  const models = world.loadGalleryProps()
   if (!qa) {
     await renderer.compileAsync(world.scene, camera)
-    world.shadow.update(renderer, world, camera.position)
     fx.draw()
     dirty = false
     started = true

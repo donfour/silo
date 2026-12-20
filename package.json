@@ -19,8 +19,7 @@
     "studies": "node tests/studies.mjs",
     "transfer": "node tests/transfer.mjs",
     "test:stair": "node tests/stair.mjs",
-    "fidelity": "node tests/fidelity.mjs",
-    "bounce": "node scripts/assets/bounce.mjs"
+    "fidelity": "node tests/fidelity.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

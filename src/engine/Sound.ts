@@ -42,17 +42,17 @@ export class Sound {
     this.on = !this.on
     this.master!.gain.setTargetAtTime(this.on ? 0.31 : 0, this.ctx!.currentTime, 0.1)
   }
-  impact(door = false) {
+  impact() {
     if (!this.on) return
     const ctx = this.ctx!,
       osc = ctx.createOscillator(),
       gain = ctx.createGain(),
       now = ctx.currentTime
-    osc.type = door ? 'triangle' : 'sine'
-    osc.frequency.setValueAtTime(door ? 175 : 105, now)
-    osc.frequency.exponentialRampToValueAtTime(door ? 38 : 43, now + (door ? 0.5 : 0.14))
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(105, now)
+    osc.frequency.exponentialRampToValueAtTime(43, now + 0.14)
     gain.gain.setValueAtTime(0.18, now)
-    gain.gain.exponentialRampToValueAtTime(0.001, now + (door ? 0.64 : 0.17))
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17)
     osc.connect(gain).connect(this.master!)
     osc.start()
     osc.stop(now + 0.7)

@@ -34,10 +34,10 @@ def place(y,at=0,pan=0,send=.25):
     wet[s]+=y[:size]*send
 def local(sec):return np.arange(int(sec*fs))/fs
 
-# Ventilation noise and structural resonance. Crossfade the space at the door and pump gallery.
-living=span(t,15.05,19.55,1.15,.73)
+# Ventilation noise and structural resonance. Crossfade the space between the landing and mechanical gallery.
+landing=span(t,15.05,19.55,1.15,.73)
 service=span(t,18.86,23.37,.62,.86)
-vistas=1-living*.79-service*.42
+vistas=1-landing*.36-service*.42
 open_air=span(t,-.5,5.4,.7,2.4)+span(t,8.5,12.5,2,2)+span(t,23.8,32,3.5,2)
 for f,g in [(42,.046),(58.9,.008),(60,.009),(83.5,.012),(120,.011),(181,.0035),(239,.0025)]:
     pan=rng.uniform(-.45,.45)
@@ -47,7 +47,7 @@ for ch in range(2):
     flutter=.97+.07*tone(.33,t,ch)+.04*tone(1.13)
     place((air(n,56,220)*.008+air(n,240,800)*.0035+air(n,550,5300)*.00135)*flutter*vistas,pan=pan,send=.02)
     place((air(n,280,650)*.006+air(n,2100,8000)*.0027)*service*(1+.27*tone(6.41,t,ch)),pan=pan,send=.05)
-    place(air(n,200,2100)*.0015*living,pan=pan,send=.02)
+    place(air(n,200,2100)*.0015*landing,pan=pan,send=.02)
 place(air(n,34,104)*.013*vistas,send=.12)
 place(air(n,420,640)*.0024*vistas*(1+open_air*.8),pan=-.31)
 place(service*(1+.27*tone(6.41))*(.042*tone(48.5)+.022*tone(97)+.009*tone(194)+.003*tone(388)),pan=.2)
@@ -67,7 +67,7 @@ def string(f,env,lvl):
             v+=amp*tone(detuned*k,t,k*phase+j)
         place(v*env*swell*lvl,pan=pan,send=.45)
 arc=span(t,-.7,31,2.8,2.6)
-string(root*2,arc*(.6+.3*open_air-.31*living),.012)
+string(root*2,arc*(.6+.3*open_air-.31*landing),.012)
 string(root*3,arc*(.5+.47*open_air),.009)
 string(root*4,arc*(.55+.38*open_air),.006)
 string(root*6*2**(-1/6),span(t,1,14,5,4.4),.007)
@@ -107,17 +107,6 @@ for i,(at,duration,walked,gain) in enumerate([(4,3.75,8.67,1),(7.75,3.25,6,.94),
     for j,d in enumerate(hits):
         hit=at+np.interp(d,dist,u)*duration
         step(hit+rng.uniform(-.014,.014),(-1)**j,gain*(.60 if 16<hit<19.25 else 1),[1,.65,.22,.04,.68][i])
-# Latch, track and deceleration of the apartment door.
-for at,g in [(15.035,.48),(15.088,1),(15.55,.78),(15.613,.31)]:
-    x=local(.75)
-    body=tone(68,x,2.52*(1-np.exp(-100*x)))*.117*np.exp(-x*18)
-    ping=(tone(471,x)*.028+tone(803,x)*.014+tone(1806,x)*.007)*np.exp(-x*24)
-    strike=air(len(x),140,5200)*.041*np.exp(-x*84)+air(len(x),140,420)*.026*np.exp(-x*46)
-    place(g*(strike+ping+body)*ramp(x,0,.003),at,-.23 if at>15.5 else 0,send=.7)
-x=local(.8)
-slide=(.047*air(len(x),88,315)+.011*air(len(x),440,3000)+.005*air(len(x),2200,6100))
-place((slide+.015*tone(340,x,-tau*180*x*x))*span(x,0,.515,.066,.25),15.086,-.21,send=.42)
-
 # Diffuse stereo stairwell impulse response, with distinct first reflections.
 for ch in range(2):
     x=local(3.2)

@@ -41,7 +41,7 @@ void main(){
    rgb+=vec3(.025,.025,.025)*smoothstep(.0,.45,d);
  }
  #ifdef NEAR
- if(r<S+.1 && id!=23. && id!=11. && id!=20.)
+ if(r<S+.1 && id!=11. && id!=20.)
    rgb+=(id==24.?.59:.77)*stairLight(wp,n,normalize(cameraPosition-wp),base,vec3(.04),.8,id,r,a);
  #endif
  if(id==29.) rgb=tint*.47;

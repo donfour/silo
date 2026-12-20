@@ -28,12 +28,19 @@ try {
     result.railStart = loc()
     walk(38, w.pos.x * 0.6, 0)
     result.rail = loc()
-    w.set(pos(0, r - 2))
-    walk(210, 0, b + 2)
-    result.closed = loc()
-    result.used = w.interact()
-    walk(78, 0, b + 3)
-    result.inside = loc()
+    // Walk through the center of a bridge in each district into its end wall.
+    result.walls = []
+    for (const level of [f, Math.floor(c.floorCount * 0.52), Math.ceil(c.floorCount * 0.76)]) {
+      const a = ((((f - level) % 3) * 2 * Math.PI) / 3) * c.stairDirection
+      const at = (d) => pos(d * Math.sin(a), d * Math.cos(a), c.playerEyeHeight + (f - level) * H)
+      w.set(at(r - 2))
+      const target = at(b + 2)
+      walk(225, target.x, target.z)
+      const stopped = Math.hypot(w.pos.x, w.pos.z)
+      w.keys.add('KeyE')
+      walk(45, target.x, target.z)
+      result.walls.push({ level, stopped, end: Math.hypot(w.pos.x, w.pos.z) })
+    }
     w.set(pos(0, r - 1))
     walk(317, 0, 0)
     result.bridge = loc()
@@ -76,11 +83,11 @@ try {
   console.log(report)
   assert.equal(errors.length, 0)
   assert.ok(Math.hypot(report.rail[0], report.rail[2]) > config.centralVoidRadius, 'rail')
-  assert.ok(report.closed[2] < config.centralVoidRadius + config.walkwayWidth, 'closed')
-  assert.ok(
-    report.used && report.inside[2] > config.centralVoidRadius + config.walkwayWidth + 0.5,
-    'door',
-  )
+  for (const { level, stopped, end } of report.walls) {
+    const edge = config.centralVoidRadius + config.walkwayWidth
+    assert.ok(stopped > edge - 0.9 && stopped < edge - 0.24, 'reach solid end wall on ' + level)
+    assert.ok(Math.abs(end - stopped) < 0.03, 'end wall stays solid on ' + level)
+  }
   assert.ok(report.bridge[2] < 6, 'bridge')
   assert.ok(report.up[2] < -2.14, 'reach next bridge')
   assert.equal(report.upper, config.startLevel - 1, 'stairs up')

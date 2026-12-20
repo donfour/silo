@@ -68,7 +68,6 @@ try {
           c.updateProjectionMatrix()
           w.update(c.position)
           w.time.value = time
-          w.shadow.update(r, w, c.position)
           fx.draw()
           return r.domElement.toDataURL('image/jpeg', 0.977).split(',')[1]
         },

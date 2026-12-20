@@ -53,7 +53,6 @@ export class UI {
       stop: () => void
       bob: (v: boolean) => void
       exposure: (v: number) => void
-      interact: () => void
       go: (n: number) => void
     },
   ) {
@@ -68,7 +67,7 @@ export class UI {
   <button id="start">${icon(touch ? 'Move' : 'Mouse')}${touch ? 'Tap' : 'Click'} to explore</button>
   <section id="pager"><button id="index" class="mono" title="Viewpoints" aria-label="Viewpoints"></button>${button('prev', 'ChevronLeft', 'Previous view')}${button('next', 'ChevronRight', 'Next view')}</section>
   <div id="overlay" hidden><aside><div id="heading"></div><div id="content"></div></aside></div>
-  <div id="play"><span id="dot"></span><div id="level" class="mono"></div><button id="use"></button><div id="hint"></div></div>
+  <div id="play"><span id="dot"></span><div id="level" class="mono"></div><div id="hint"></div></div>
   <div id="mobile"><div id="stick"><i></i></div>${button('exit', 'X', 'Stop exploring')}${button('jump', 'ArrowUp', 'Jump')}</div>
   <div id="loading">${wordmark}<span><i></i></span></div>`,
     )
@@ -78,7 +77,6 @@ export class UI {
     $('next').onclick = () => this.next(1)
     $('start').onclick = options.start
     $('exit').onclick = options.stop
-    $('use').onclick = options.interact
     $('screen').onclick = () => {
       if (document.fullscreenElement) document.exitFullscreen()
       else
@@ -119,12 +117,7 @@ export class UI {
     this.close()
     this.active = on
     document.body.classList.toggle('active', on)
-    if (on)
-      this.hint(
-        touch
-          ? 'Drag to look around'
-          : 'W A S D   Move      ·      E   Interact      ·      Esc   Release',
-      )
+    if (on) this.hint(touch ? 'Drag to look around' : 'W A S D   Move      ·      Esc   Release')
   }
   setName(i: number, level?: number) {
     this.index = i
@@ -134,10 +127,9 @@ export class UI {
     document.querySelector('h1')!.textContent = level ? 'Landing ' + pad(f) : v.name
     $('index').innerHTML = `<strong>${pad(i + 1)}</strong><span>/</span>${views.length}`
   }
-  status(f: number, fly: boolean, action: string) {
+  status(f: number, fly: boolean) {
     const value = (fly ? 'Fly   /   ' : '') + 'Level ' + pad(f) + '   ·   ' + district(f)
     if ($('level').textContent !== value) $('level').textContent = value
-    if ($('use').textContent !== action) $('use').textContent = action
   }
   close() {
     this.panel = ''
@@ -174,7 +166,6 @@ export class UI {
       ['Look', 'Mouse / drag'],
       ['Run', 'Shift'],
       ['Jump', 'Space'],
-      ['Open or close door', 'E'],
       ['Fly mode', 'F'],
       ['Fly up / down', 'Space / Q'],
       ['Next viewpoint', '→'],
@@ -183,7 +174,7 @@ export class UI {
     this.open(
       'Controls',
       items.map(([a, b]) => `<div class="row">${a}<kbd>${b}</kbd></div>`).join('') +
-        '<p>Cross the bridge to the marked door or take the spiral stair to a new level. In fly mode, press F again to return to your starting point.</p>',
+        '<p>Follow the gallery around the shaft or take the spiral stair to a new level. In fly mode, press F again to return to your starting point.</p>',
     )
   }
   head = true

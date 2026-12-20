@@ -31,7 +31,7 @@ if (process.argv.includes('--prompt')) {
   const model = process.env.OLLAMA_MODEL
   if (!model) throw Error('Set OLLAMA_MODEL to the name of an installed local model.')
   const system =
-    'Return a JSON patch to the current city. Only change numeric fields that match the brief. Distances in metres. Keep startLevel between 2 and 38 percent of floorCount for the residential start. Leave at least 12 m of depth behind the galleries (outerRadius minus centralVoidRadius minus walkwayWidth). Current settings ' +
+    'Return a JSON patch to the current city. Only change numeric fields that match the brief. Distances in metres. Keep startLevel between 2 and 38 percent of floorCount for the residential start. Leave at least 7 m of space behind the galleries (outerRadius minus centralVoidRadius minus walkwayWidth). Current settings ' +
     JSON.stringify(current)
   const response = await fetch('http://127.0.0.1:11434/api/chat', {
     method: 'POST',
@@ -66,8 +66,8 @@ for (const [key, value] of Object.entries(patch)) {
 const c = { ...current, ...patch }
 assert.ok(c.startLevel <= c.floorCount * 0.38, 'Choose a residential start level')
 assert.ok(
-  c.outerRadius - c.centralVoidRadius - c.walkwayWidth >= 12,
-  'Service corridor needs more depth',
+  c.outerRadius - c.centralVoidRadius - c.walkwayWidth >= 7,
+  'Leave space between the galleries and structural shell',
 )
 const output = JSON.stringify(c, null, 2) + '\n'
 if (process.argv.includes('--apply')) {
