@@ -1,0 +1,18 @@
+{
+  "stairDirection": -1,
+  "seed": 48291,
+  "floorCount": 120,
+  "floorHeight": 4.5,
+  "outerRadius": 38,
+  "centralVoidRadius": 18,
+  "walkwayWidth": 4.6,
+  "radialSegments": 48,
+  "railingHeight": 1.1,
+  "stairWidth": 3.3,
+  "maintenanceFloorInterval": 6,
+  "structuralColumnInterval": 4,
+  "playerEyeHeight": 1.7,
+  "cameraFov": 69,
+  "startLevel": 42,
+  "coreRadius": 3.55
+}

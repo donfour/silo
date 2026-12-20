@@ -1,0 +1,178 @@
+{
+  "resolution": [
+    768,
+    384
+  ],
+  "script": "tests/compare.mjs",
+  "rounds": [
+    {
+      "pass": 0,
+      "shaft": {
+        "ssim": 0.5029,
+        "meanY": 23.98,
+        "mae": 17.4
+      },
+      "bridge": {
+        "ssim": 0.5345,
+        "meanY": 45.21,
+        "mae": 17.73
+      }
+    },
+    {
+      "pass": 1,
+      "shaft": {
+        "ssim": 0.5272,
+        "meanY": 24.55,
+        "mae": 15.75
+      },
+      "bridge": {
+        "ssim": 0.5725,
+        "meanY": 43.39,
+        "mae": 16.15
+      }
+    },
+    {
+      "pass": 2,
+      "shaft": {
+        "ssim": 0.5118,
+        "meanY": 23.39,
+        "mae": 16.6
+      },
+      "bridge": {
+        "ssim": 0.57,
+        "meanY": 43.17,
+        "mae": 16.84
+      }
+    },
+    {
+      "pass": 3,
+      "shaft": {
+        "ssim": 0.5168,
+        "meanY": 24.88,
+        "mae": 16.31
+      },
+      "bridge": {
+        "ssim": 0.576,
+        "meanY": 43.07,
+        "mae": 15.54
+      }
+    },
+    {
+      "pass": 4,
+      "shaft": {
+        "ssim": 0.4774,
+        "meanY": 25.58,
+        "mae": 17.83
+      },
+      "bridge": {
+        "ssim": 0.5755,
+        "meanY": 40.06,
+        "mae": 15.43
+      }
+    },
+    {
+      "pass": 5,
+      "shaft": {
+        "ssim": 0.5031,
+        "meanY": 25.92,
+        "mae": 16.74
+      },
+      "bridge": {
+        "ssim": 0.573,
+        "meanY": 40.29,
+        "mae": 15.32
+      }
+    },
+    {
+      "pass": 6,
+      "shaft": {
+        "ssim": 0.5132,
+        "meanY": 23.74,
+        "mae": 16.44
+      },
+      "bridge": {
+        "ssim": 0.5603,
+        "meanY": 39.04,
+        "mae": 15.06
+      }
+    },
+    {
+      "pass": 7,
+      "shaft": {
+        "ssim": 0.5082,
+        "meanY": 23.71,
+        "mae": 16.39
+      },
+      "bridge": {
+        "ssim": 0.5524,
+        "meanY": 40.27,
+        "mae": 16.17
+      }
+    },
+    {
+      "pass": 8,
+      "shaft": {
+        "ssim": 0.5068,
+        "meanY": 24.23,
+        "mae": 16.84
+      },
+      "bridge": {
+        "ssim": 0.5835,
+        "meanY": 40.91,
+        "mae": 14.33
+      }
+    },
+    {
+      "pass": 9,
+      "shaft": {
+        "ssim": 0.4528,
+        "meanY": 28.04,
+        "mae": 20.1
+      },
+      "bridge": {
+        "ssim": 0.5834,
+        "meanY": 40.79,
+        "mae": 14.32
+      }
+    },
+    {
+      "pass": 10,
+      "shaft": {
+        "ssim": 0.489,
+        "meanY": 24.61,
+        "mae": 16.48
+      },
+      "bridge": {
+        "ssim": 0.5835,
+        "meanY": 40.91,
+        "mae": 14.33
+      }
+    },
+    {
+      "pass": 11,
+      "shaft": {
+        "ssim": 0.4826,
+        "meanY": 24.74,
+        "mae": 16.74
+      },
+      "bridge": {
+        "ssim": 0.5835,
+        "meanY": 40.92,
+        "mae": 14.32
+      }
+    },
+    {
+      "pass": 12,
+      "shaft": {
+        "ssim": 0.504,
+        "meanY": 23.3,
+        "mae": 16.01
+      },
+      "bridge": {
+        "ssim": 0.5835,
+        "meanY": 40.92,
+        "mae": 14.33
+      }
+    }
+  ]
+}

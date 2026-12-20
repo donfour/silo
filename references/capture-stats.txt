@@ -1,0 +1,14 @@
+13 {"stats":{"frame":34,"calls":160,"triangles":888158,"points":0,"lines":0},"pos":[11.72,-245,6.77],"lens":60,"width":1920}
+14 {"stats":{"frame":51,"calls":103,"triangles":732876,"points":0,"lines":0},"pos":[13.36,6.5,5.8],"lens":41,"width":1920}
+04 {"stats":{"frame":68,"calls":105,"triangles":751386,"points":0,"lines":0},"pos":[-0.23,1.7329999999999999,5.45],"lens":69,"width":1920}
+09 {"stats":{"frame":85,"calls":143,"triangles":905221,"points":0,"lines":0},"pos":[-8.58715390309173,-223.26700000000002,-15.353386852568278],"lens":69,"width":1920}
+01 {"stats":{"frame":102,"calls":139,"triangles":898599,"points":0,"lines":0},"pos":[-1.59,1.7329999999999999,18.52],"lens":69,"width":1920}
+02 {"stats":{"frame":119,"calls":154,"triangles":827022,"points":0,"lines":0},"pos":[6.65,2.433,8.8],"lens":69,"width":1920}
+03 {"stats":{"frame":136,"calls":154,"triangles":823516,"points":0,"lines":0},"pos":[-6.41,2.033,9.21],"lens":69,"width":1920}
+05 {"stats":{"frame":153,"calls":123,"triangles":850380,"points":0,"lines":0},"pos":[0.21,1.7329999999999999,20.32],"lens":69,"width":1920}
+06 {"stats":{"frame":170,"calls":105,"triangles":806633,"points":0,"lines":0},"pos":[-17.194597729126862,6.2330000000000005,-10.978083117443834],"lens":69,"width":1920}
+07 {"stats":{"frame":188,"calls":37,"triangles":247768,"points":0,"lines":0},"pos":[-0.64,1.7329999999999999,23.400000000000002],"lens":69,"width":1920}
+08 {"stats":{"frame":206,"calls":33,"triangles":235840,"points":0,"lines":0},"pos":[-20.49819952931275,-223.26700000000002,-11.696076951545878],"lens":69,"width":1920}
+10 {"stats":{"frame":223,"calls":161,"triangles":891030,"points":0,"lines":0},"pos":[-7.734369465163186,-88.267,-6.243679121828039],"lens":69,"width":1920}
+11 {"stats":{"frame":241,"calls":31,"triangles":224145,"points":0,"lines":0},"pos":[-21.54922493309719,-223.26700000000002,-11.875647552145637],"lens":69,"width":1920}
+12 {"stats":{"frame":259,"calls":26,"triangles":178596,"points":0,"lines":0},"pos":[-26.866402759588258,-223.26700000000002,-16.666025403784452],"lens":69,"width":1920}

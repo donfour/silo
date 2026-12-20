@@ -1,0 +1,57 @@
+# Deepwell • work log
+
+## Research and preparation
+- Inspected design references and verified WebGL, physics, compression and optional generation APIs. The selected machine has four CPU cores available and lacks a graphics device. Browser captures will use software WebGL.
+- Verified local copies against Poly Haven MD5 records. Prepared texture arrays and optimized props. No paid requests made.
+- Target composition includes three distinct depth planes, legible paths, industrial wayfinding and isolated warm sources against the deep cool shaft.
+
+## Work queue
+- Implement and inspect the core, gallery and service bays. Check the walkable connections against the render.
+- Verify district differences, furnishings, doors and movement.
+- Iterate from automated camera sweeps, measure rendering and document limits.
+
+## First 12-view pass
+The staircase and gallery were readable from the central crossing. The flat had weak contact shadows. Fog exposed the end of the streaming volume and a service brace hung below the bridge. The first Cycles pass clipped most of the floor. Lowering the lamp power to 34 W retained the falloff.
+
+## Lighting and camera work
+Compared eight candidate eye positions and eliminated three too close to structural piers. Added screen-space contact occlusion, warm/cool falloff, depth-dependent shaft lighting and film response. Matched the far background to the vertical haze and anchored bridge braces to the riser and outer abutments. Inspected the new gallery, top, bottom, suite, stairs and service rooms.
+
+## Traversal
+An early simulation reached the next floor number but stuck against the square landing collider. Split the collision surface into narrower strips and strengthened the test to check the actual exit position. The capsule traversed from level 42 to 41 and back, stopped against the railing, passed through an opened door, jumped and used fly mode.
+
+## Detail and optimization
+Added cable bundles, service brackets, vent boxes, trailing plants, red pilot lights, wayfinding and deck fasteners. Revised the valve lighting and apartment furnishings after the subsequent camera sweep. Added cached fixture shadows and inspected the new bedroom-scale living space and the pipe gallery. The local export test produced inverted log depth with a matching camera and color image. No paid Atlas call or splat training was run.
+
+First production measurements on the software renderer at 960 × 540 gave 0.64 FPS on high and 1.13 on low. Added a cheaper distance shader, reduced anisotropic sampling, removed unnecessary static redraws on software renderers and added a reduced cost motion mode.
+
+## Delivery checks
+- Added a cantilevered equipment deck, a commons canteen and guards at the terminal stair landings. Inspected the deck, including clearance between the cart and the bench.
+- Production WebGL2 output was inspected in Chromium and Firefox. The Chromium desktop and touch-emulation UI tests passed, including pointer lock on desktop, sound, viewpoint selection, settings, floor travel and exit. A test waiting for a visible body element initially timed out because every child was positioned outside normal flow. The explicit viewport height and attachment check resolve that issue.
+- The final twelve clean views passed the browser capture sweep and were inspected together. The production preview responded using the configured hostname on port 3000. Verified a valid and an invalid configuration patch. Account-backed Atlas calls, actual SPZ content and Ollama inference remain untested.
+- Remaining production work includes physical GPU and mobile benchmarks, more authored floor plans, better shadow coverage outside rooms, populated public scenes, and further copy variation for plaques, repairs and private rooms. See PERFORMANCE.md.
+- Rebuilt from a fresh offline npm install and compared the distribution byte for byte. Rebuilt the optimized maps and models against the cached acquisition set in that clean workspace. The npm encoder binary needed its executable bit restored, so the optimization script now handles that on Unix. The regenerated files matched the distributed versions.
+
+## Recorded tour
+- Staged eight timed WebGL2 camera moves and reviewed 640 × 360 probes covering the initial atrium, stairs, gallery, apartment door, pump station, service deck and shaft. Raised the maintenance deck viewpoint above the rail and reduced the last tilt to keep the shaft in frame.
+- The production capture uses Firefox and the clean QA view at 1280 × 720. Camera steps are fixed at 1/24 second regardless of render time. The location titles and synthetic stereo audio are separate from the live experience. The scripts and reproduction notes are in `scripts/demo`.
+- The final MP4 contains 720 distinct source frames, 30.00 seconds of H.264 video and a matching 48 kHz stereo AAC track. Completed an error-free full decode, inspected a 20-frame contact sheet from the export, tested playback in Chromium and verified nine seek positions. Audio measured −17.9 LUFS integrated and −3.8 dB true peak.
+
+## Shaft and bridge studies
+- Reviewed two Apple stills from the production design interview. Scouted both compositions and matched the radial direction, stair and bridge intersection, foreground occlusion and vanishing point by eye. Stored the two new live cameras in the selector and documented them in [the comparison notes](references/studies.md).
+- Compared the original model with seven visual passes. Rebuilt the stairs as a double helix with curved concrete returns, added banded support drums and alternated open and enclosed galleries. Reduced the ambient glow, reworked the high and low detail shaders, added lens filtering, weathered the opal diffusers and lit the risers from the wall lights. Adjusted the starting angle after a column obscured the original view.
+- Added original adult residents in work clothes with slight idle movement. They use separate collision boxes, with a clear through lane. They remain background figures and have no routing or dialogue.
+- Re-ran main and service stair traversal. The initial railing assertion was tied to the starting viewpoint and looked into the new bridge opening. Anchored the test at its former physical location and rechecked the barrier. The service route passed a full turn between 42 and 39.
+- Inspected all 14 renders from the production build. Verified the short motion study by decoding 192 frames and playing and seeking through the MP4 in Chromium. The two-angle comparison is a separate review document. No images from the show are served by the app.
+- The rotating stair runs, light spacing and simplified people still differ from live-action photography. Further work includes mocap or articulated crowd movement, more varied furnishings and wear, off-screen shadow coverage and physical GPU measurements.
+- Verified the desktop and touch controls and measured the revised build in Chromium. See [performance notes](PERFORMANCE.md) for the software-rendered results. Synced the optional capture depth pass to the resident animation clock for future recordings.
+
+## Whole-environment review
+- Initial close-ups of the staircase showed uneven contact and extremely dark risers. Added ferrules, a wall grip, rounded rail caps, housed guide lights and metal nosings. The reference review began with a fresh 1920 × 960 capture of this version and 1440 × 720 views of all twelve original cameras.
+- Inspected both halves of each photograph against the new browser frames and produced per-round SSIM scores, error maps and contact sheets. The first five passes and a discarded shader regression are described in [the photographic review](references/fidelity.md).
+- Replaced the overlapped box proxies with connected triangulated Rapier surfaces after the inner climbing test stalled. Three radial routes on each of the two stairs passed the climb and return tests.
+- Modeled cast bridge pockets, ceiling strips, round window returns, recessed glazing, riser vents and mechanical instrumentation. Added room irradiance volumes and an analytic light model for the stairs and column collars. The photographs do not determine the layout of any private room.
+- Completed passes 6 through 12. Inspected the two study cameras across all rounds and the final fourteen-camera sweep at 1920 × 960. Preserved the current and earlier browser frames separately. [Metrics](references/metrics.json) use the same image size and calculation for every round. Two broken shader trials were discarded and repeated. The new near-black tile test rejected both damaged views in the second incident and accepted the final fourteen images.
+- Revised glass housings on mechanical levels, highlighted the gallery returns, reduced repeated distant light intensity and refined the camera marks. Screen-facing particle quads gave way to instanced dust and glow volumes. Updated both shader paths, Max quality settings, filtering, contact shading and hidden-room culling.
+- Verified the navigation and interface suites during the review. All twelve stair traversals reached the correct level without losing ground contact. The transfer route reached level 39. A three-shot, 192-frame motion review checked lateral parallax, the stair climb and the lower well. Decoded the MP4, inspected the contact sheet, and checked playback and eight seeks in Chromium. The separate comparison viewer passed all camera, heatmap and pass selection tests.
+- Remaining work requires matched multiview material for a more accurate reconstruction, better silhouettes and motion for residents, richer lighting away from the hero fixtures, architectural variety beyond the reusable interiors, and measurements on physical desktop and mobile graphics hardware.
+- Ran the benchmark again with the final production build after rendering the video. [Results](PERFORMANCE.md) include the Max preset as well as the fallback used in software-rendered motion. All 192 unencoded movie frames were distinct and passed the image contrast and near-black tile checks.
