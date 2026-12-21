@@ -1,6 +1,18 @@
 # Deepwell
 
-[Play the demo](https://donfour.github.io/silo/) · [Start on the staircase](https://donfour.github.io/silo/?view=4) · [See the gallery landing](https://donfour.github.io/silo/?view=7)
+[Open Ultra](https://donfour.github.io/silo/) · [Compare Ultra, Cinematic and Blender](https://donfour.github.io/silo/compare.html) · [Walk the city](https://donfour.github.io/silo/?walk)
+
+## Ultra staircase
+
+The default demo is a free-flight WebGL2 study of the staircase, bridge and galleries. It uses the Blender meshes, 4K material scans, Cycles lighting and three reflection probes. The first load transfers about 35 MB of scene data. Hardware acceleration is recommended. The desktop GPU default is Ultra at 2560 × 1280 with up to 4× MSAA. Software graphics start in Performance.
+
+Drag to look. Fly with **WASD**, change height with **Q** and **E**, and hold **Shift** for speed. **1**, **2** and **3** show close-ups. **B** switches Ultra and Cinematic in place, **H** toggles controls, and **Save PNG** captures the scene at the selected resolution.
+
+**Test all views** runs 150 moving frames each at East 42, Gallery and Shaft. Use the same resolution and MSAA for comparisons. The viewer reports GPU timing where the browser supports it. See [the renderer and runtime assets](src/ultra/) and [credits](ASSET_LICENSES.md). This viewer has no collision or interiors. For ground movement, select **Walk the city**.
+
+## Walkable city
+
+[Start on the staircase](https://donfour.github.io/silo/?view=4) · [See the gallery landing](https://donfour.github.io/silo/?view=7)
 
 Deepwell is a walkable WebGL2 settlement. Two interleaved stairs wrap a bank of service risers and meet the outer galleries on a rotating sequence of bridges. One complete turn links three storeys. Level numbers increase as you descend. The 120 levels span 535.5 m between the first and last landings.
 
@@ -32,7 +44,7 @@ npm run build
 npx gh-pages -d dist --nojekyll
 ```
 
-To verify a deployed build, use `BASE=https://donfour.github.io/silo/ npm test` with Playwright Chromium installed. Keep the trailing slash.
+To verify the walkable city on a deployed build, use `BASE=https://donfour.github.io/silo/ npm test` with Playwright Chromium installed. Keep the trailing slash.
 
 ## Developing
 
@@ -45,9 +57,9 @@ npm run dev
 
 Open [the development server](http://localhost:5173/). For a fresh distribution, run `npm run build` and `npm run preview`. The preview uses port 4173 by default. Large chunk warnings are expected for the inlined Rapier WASM and the separately loaded optional Spark engine.
 
-## Exploring
+## Exploring the walkable city
 
-Click the scene or **Click to explore**. The initial view faces the bridge from the gallery. Walk toward the central illuminated number for the stairs. Follow the bridge away from the shaft to reach a numbered wall marking the level and district. Turn either way for the perimeter walk. The current build focuses on the atrium, stairs, bridges, galleries and open maintenance decks. All other numbered fronts and windows are sealed façades. There are no human models or accessible rooms.
+Open [Walk the city](https://donfour.github.io/silo/?walk) and click the scene or **Click to explore**. The initial view faces the bridge from the gallery. Walk toward the central illuminated number for the stairs. Follow the bridge away from the shaft to reach a numbered wall marking the level and district. Turn either way for the perimeter walk. The current build focuses on the atrium, stairs, bridges, galleries and open maintenance decks. All other numbered fronts and windows are sealed façades. There are no human models or accessible rooms.
 
 | Input | Action |
 | --- | --- |

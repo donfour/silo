@@ -30,7 +30,9 @@ try {
       }
     })
     page.setDefaultTimeout(80000)
-    await page.goto(process.env.BASE || 'http://localhost:5173/')
+    const url = new URL(process.env.BASE || 'http://localhost:5173/')
+    url.searchParams.set('walk', '1')
+    await page.goto(url.href)
     await page.waitForSelector('body.ready', { state: 'attached' })
     await page.evaluate(() => document.fonts.ready)
     await page.screenshot({ path: dir + (touch ? '/mobile.jpg' : '/explorer.jpg'), quality: 96 })

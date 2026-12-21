@@ -1,0 +1,1861 @@
+import { MeshoptDecoder } from 'meshoptimizer/decoder'
+import VERT from './v.glsl?raw'
+import FRAG from './f.glsl?raw'
+import STUDIO from './studio.frag?raw'
+import ULTRA from './ultra.frag?raw'
+
+export function start(payload) {
+  // Post-processing and render targets
+  let film = null,
+    targets = null,
+    MS = 0
+  const QUAD = `#version 300 es
+out vec2 at;
+void main(){
+ at=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));
+ gl_Position=vec4(at*2.-1.,0.,1.);
+}`
+  const HEADER = `#version 300 es
+precision highp float;
+precision highp sampler3D;
+precision highp sampler2D;
+in vec2 at;
+out vec4 result;
+uniform sampler2D frame,zbuf,glow;
+uniform sampler3D grade;
+uniform vec2 px;
+uniform float lens;
+uniform bool ms,ultra;
+vec3 lin(vec3 a){a*=a;return a*a*16.;}
+`
+  const FLARE =
+    HEADER +
+    `
+uniform vec4 lamps[10],rings[14];
+uniform vec2 angle;
+uniform vec3 up;
+void main(){
+ vec3 l=vec3(0.);
+ for(int y=-1;y<=1;y+=2)for(int x=-1;x<=1;x+=2){
+  vec3 a=lin(texture(frame,at+vec2(x,y)*px).rgb);
+  l+=max(a-.84,0.);
+ }
+ vec3 dir=normalize(vec3((2.*at-1.)/angle,1.));
+ float stop=.13/((1.0010839-texture(zbuf,at).r)*dir.z);
+ float scatter=0.;
+ for(int i=0;i<10;i++){
+  vec3 p=lamps[i].xyz;
+  vec3 d=p-dir*dot(dir,p);
+  vec3 v=up-dot(up,dir)*dir;
+  vec3 near=p+up*clamp(-dot(v,d)/max(.05,dot(v,v)),-.58,.58);
+  float along=dot(near,dir);
+  vec3 h=near-dir*along;
+  float access=smoothstep(-1.15,.6,stop-along)*smoothstep(.02,1.7,along);
+  float f=1./(1.+dot(h,h)*3.1);
+  scatter+=lamps[i].w*access*f*f;
+ }
+ if(ultra){
+  // Integral of distance-attenuated single scattering over the visible ray segment.
+  float sum=0.;
+  for(int i=0;i<14;i++){
+   vec3 p=rings[i].xyz;
+   float center=dot(p,dir);
+   vec3 delta=p-dir*center;
+   float radial=sqrt(.76+dot(delta,delta));
+   float arc=atan((stop-center)/radial)+atan(center/radial);
+   float fade=smoothstep(-2.,.9,stop-center)*smoothstep(.15,2.,center);
+   sum+=rings[i].w*arc*fade/(radial*radial+.035*max(0.,center));
+  }
+  result=vec4(sqrt(l*.017)+vec3(.111,.088,.061)*scatter+vec3(.032,.026,.019)*sum,1.);
+ }else result=vec4(sqrt(l*.022)+vec3(.13,.102,.074)*scatter,1.);
+}`
+  const SPREAD =
+    HEADER +
+    `
+void main(){
+ vec3 x=texture(glow,at).rgb*.20;
+ for(int j=1;j<6;j++){
+  vec2 k=vec2((float(j)*1.72-.54)*px.x,0);
+  x+=(texture(glow,at+k).rgb+texture(glow,at-k).rgb)*.237*exp(-.178*float(j*j));
+ }
+ result=vec4(x,1.);
+}`
+  const STOCK =
+    HEADER +
+    `
+float depth(vec2 v){return .13/(1.0010839-texture(zbuf,v).r);}
+float occlusion(float z){
+ if(z>31.)return 1.;
+ vec2 stepPx=vec2(1.,0.);
+ float cap=clamp(lens*.21/z,2.,30.);
+ float o=0.;
+ for(int i=0;i<7;i++){
+  float q=(.125+.131*float(i))*cap;
+  vec2 u=px*q*stepPx;
+  vec2 diff=z-vec2(depth(at-u),depth(at+u));
+  float f=max(.015,q*z/lens);
+  vec2 w=smoothstep(vec2(.002),vec2(f*.7),diff)*(1.-smoothstep(vec2(.035),vec2(.28),diff));
+  // Opposed taps reject the self-shadow of a tilted flat plane.
+  float side=smoothstep(-.13,.39,(diff.x+diff.y)/f);
+  o+=max(w.x,w.y)*side;
+  stepPx=mat2(-.73737,.67549,-.67549,-.73737)*stepPx;
+ }
+ if(!ultra)return 1.-.47*o/7.;
+ float contact=0.;
+ for(int i=0;i<5;i++){
+  float q=clamp(lens*.059/z,1.5,14.)*(.33+.165*float(i));
+  vec2 u=px*q*stepPx;
+  vec2 diff=z-vec2(depth(at-u),depth(at+u));
+  float f=max(.003,q*z/lens);
+  vec2 w=smoothstep(vec2(.0015),vec2(max(.003,f*.81)),diff)*(1.-smoothstep(vec2(.04),vec2(.15),diff));
+  contact+=max(w.x,w.y)*smoothstep(-.17,.5,(diff.x+diff.y)/f);
+  stepPx=mat2(-.73737,.67549,-.67549,-.73737)*stepPx;
+ }
+ return (1.-.58*o/7.)*(1.-.28*contact/5.);
+}
+vec3 soften(vec3 c){
+ vec3 a=texture(frame,at-vec2(px.x,0)).rgb,b=texture(frame,at+vec2(px.x,0)).rgb;
+ vec3 u=texture(frame,at-vec2(0,px.y)).rgb,v=texture(frame,at+vec2(0,px.y)).rgb;
+ vec2 d=vec2(a.g-b.g,u.g-v.g);
+ float contrast=length(d);
+ if(ultra){
+  // Low-pass the isolated peaks that occur on thin curved metal and subpixel grilles.
+  vec3 src=(a+b+u+v)*.25;
+  // Restrict isolated coverage errors at T-junctions without softening a real continuous edge.
+  vec3 low=min(min(a,b),min(u,v)), high=max(max(a,b),max(u,v));
+  float same=1.-smoothstep(.014,.052,max(high.r-low.r,high.g-low.g));
+  vec3 bound=clamp(c,low-.006,high+.012);
+  c=mix(c,bound,same*.95);
+  float peak=abs(c.g-src.g);
+  c=mix(c,src,.144+.346*smoothstep(.032,.134,peak));
+ }
+ if(contrast<.041)return c;
+ vec2 j=vec2(d.y,-d.x)*px/contrast;
+ vec3 crossLine=(texture(frame,at-j*.69).rgb+texture(frame,at+j*.69).rgb)*.5;
+ return mix(c,crossLine,(ultra?(ms?.348:.61):(ms?.23:.63))*smoothstep(.041,.139,contrast));
+}
+void main(){
+ vec3 a=soften(texture(frame,at).rgb);
+ float z=depth(at);
+ vec3 rgb=lin(a)*occlusion(z);
+ vec3 haze=texture(glow,at).rgb*.2;
+ for(int j=1;j<6;j++){
+  vec2 k=vec2(0,(float(j)*1.72-.54)*px.y*4.);
+  haze+=(texture(glow,at+k).rgb+texture(glow,at-k).rgb)*.237*exp(-.178*float(j*j));
+ }
+ vec3 mist=haze*sqrt(haze)*.69;
+ rgb+=mist*vec3(1.,.854,.70);
+ float distant=smoothstep(7.,35.,z);
+ rgb*=1.-.075*distant;
+ vec2 rad=at-.5;
+ rgb*=1.-.77*pow(dot(rad,rad)*1.16,1.5);
+ vec3 key=sqrt(sqrt(clamp(rgb*.0625,0.,1.)));
+ vec3 c=texture(grade,(key*47.+.5)/48.).rgb;
+ c+=haze*vec3(.062,.048,.039);
+ c=mix(c,vec3(dot(c,vec3(.29,.58,.13))),.055);
+ float dust=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+ result=vec4(c+(dust-.5)*.009,1.);
+}`
+  function pass(src) {
+    const pg = gl.createProgram()
+    for (const [type, code] of [
+      [gl.VERTEX_SHADER, QUAD],
+      [gl.FRAGMENT_SHADER, src],
+    ]) {
+      let sh = gl.createShader(type)
+      gl.shaderSource(sh, code)
+      gl.compileShader(sh)
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(sh))
+      gl.attachShader(pg, sh)
+      gl.deleteShader(sh)
+    }
+    gl.linkProgram(pg)
+    if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(pg))
+    gl.useProgram(pg)
+    let get = (k) => gl.getUniformLocation(pg, k)
+    for (let [k, i] of [
+      ['frame', 4],
+      ['zbuf', 5],
+      ['glow', 6],
+      ['grade', 3],
+    ])
+      gl.uniform1i(get(k), i)
+    return {
+      pg,
+      lamps: get('lamps[0]'),
+      up: get('up'),
+      angle: get('angle'),
+      px: get('px'),
+      lens: get('lens'),
+      ms: get('ms'),
+      ultra: get('ultra'),
+      rings: get('rings[0]'),
+    }
+  }
+  function texSetup(t, filter = gl.LINEAR) {
+    gl.texParameteri(t, gl.TEXTURE_MAG_FILTER, filter)
+    gl.texParameteri(t, gl.TEXTURE_MIN_FILTER, filter)
+    gl.texParameteri(t, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(t, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  }
+  async function studioMaps() {
+    const aux = progs[5].pg
+    gl.useProgram(aux)
+    for (let [k, i] of [
+      ['largeMaps', 1],
+      ['bounce', 2],
+      ['drum', 7],
+      ['probe', 8],
+    ])
+      gl.uniform1i(gl.getUniformLocation(aux, k), i)
+    function load(src) {
+      return createImageBitmap(new Blob([src], { type: 'image/webp' }), { colorSpaceConversion: 'none' })
+    }
+    const t = gl.TEXTURE_2D_ARRAY
+    gl.activeTexture(gl.TEXTURE1)
+    gl.bindTexture(t, gl.createTexture())
+    gl.texStorage3D(t, 12, gl.RGBA8, 2048, 2048, 4)
+    gl.texParameteri(t, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+    const af = gl.getExtension('EXT_texture_filter_anisotropic')
+    if (af && !software)
+      gl.texParameterf(
+        t,
+        af.TEXTURE_MAX_ANISOTROPY_EXT,
+        Math.min(4, gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)),
+      )
+    for (let i = 0; i < 4; i++) {
+      let bmp = await load(payload.hd[i])
+      gl.texSubImage3D(t, 0, 0, 0, i, 2048, 2048, 1, gl.RGBA, gl.UNSIGNED_BYTE, bmp)
+      bmp.close()
+    }
+    gl.generateMipmap(t)
+    texBytes += (4 * 4 * (4 ** 12 - 1)) / 3
+    gl.activeTexture(gl.TEXTURE2)
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
+    let img = await load(payload.gi)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img)
+    texSetup(gl.TEXTURE_2D)
+    texBytes += img.width * img.height * 4
+    img.close()
+    for (let k of [7, 8]) {
+      gl.activeTexture(gl.TEXTURE0 + k)
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
+      let img = await load(k === 7 ? payload.core : payload.probe)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img)
+      gl.texParameteri(
+        gl.TEXTURE_2D,
+        gl.TEXTURE_MIN_FILTER,
+        k === 7 ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR,
+      )
+      if (k === 8) {
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+        gl.generateMipmap(gl.TEXTURE_2D)
+      }
+      texBytes += img.width * img.height * (k === 7 ? 4 : 16 / 3)
+      img.close()
+    }
+    payload.core = payload.probe = ''
+    gl.activeTexture(gl.TEXTURE3)
+    gl.bindTexture(gl.TEXTURE_3D, gl.createTexture())
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB8, 48, 48, 48, 0, gl.RGB, gl.UNSIGNED_BYTE, payload.lut)
+    texSetup(gl.TEXTURE_3D)
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE)
+    texBytes += 48 ** 3 * 3
+    gl.activeTexture(gl.TEXTURE0)
+    payload.hd = []
+    payload.gi = payload.lut = ''
+    const samples = (type) => gl.getInternalformatParameter(gl.RENDERBUFFER, type, gl.SAMPLES)
+    const depth = samples(gl.DEPTH_COMPONENT24)
+    MS = samples(gl.RGBA8).find((n) => n <= 4 && depth.includes(n)) || 0
+    if (!MS) {
+      $('#ms').checked = false
+      $('#ms').disabled = true
+    }
+    film = [pass(FLARE), pass(SPREAD), pass(STOCK)]
+  }
+  function dropTargets() {
+    if (!targets) return
+    for (let [kind, handle] of targets.owned) gl['delete' + kind](handle)
+    targets = null
+  }
+  function createTargets(w, h, samples) {
+    if (targets && targets.w === w && targets.h === h && samples === targets.samples) return
+    dropTargets()
+    let owned = []
+    function make(k) {
+      let item = gl['create' + k]()
+      owned.push([k, item])
+      return item
+    }
+    function fb(w, h, depth = false, ms = 0) {
+      const f = make('Framebuffer')
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f)
+      let obj = { f, w, h }
+      for (let i = 0; i < 1 + depth; i++) {
+        let attach = i ? gl.DEPTH_ATTACHMENT : gl.COLOR_ATTACHMENT0,
+          fmt = i ? gl.DEPTH_COMPONENT24 : gl.RGBA8
+        if (ms) {
+          const rb = make('Renderbuffer')
+          gl.bindRenderbuffer(gl.RENDERBUFFER, rb)
+          gl.renderbufferStorageMultisample(gl.RENDERBUFFER, ms, fmt, w, h)
+          gl.framebufferRenderbuffer(gl.FRAMEBUFFER, attach, gl.RENDERBUFFER, rb)
+        } else {
+          let t = make('Texture')
+          gl.bindTexture(gl.TEXTURE_2D, t)
+          gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, w, h)
+          texSetup(gl.TEXTURE_2D, i ? gl.NEAREST : gl.LINEAR)
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, attach, gl.TEXTURE_2D, t, 0)
+          obj[i ? 'depth' : 'image'] = t
+        }
+      }
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+        throw Error('Framebuffer incomplete')
+      return obj
+    }
+    gl.activeTexture(gl.TEXTURE4)
+    targets = {
+      w,
+      h,
+      samples,
+      owned,
+      main: fb(w, h, true),
+      aa: samples ? fb(w, h, true, samples) : null,
+      down: fb(w / 4, h / 4),
+      blur: fb(w / 4, h / 4),
+    }
+    gl.activeTexture(gl.TEXTURE0)
+  }
+  function startStudio() {
+    createTargets(canvas.width, canvas.height, $('#ms').checked ? MS : 0)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, (targets.aa || targets.main).f)
+  }
+  // Resolve single-scattering near practical lights in view space.
+  function practicals(pass) {
+    const lights = [],
+      f = Math.floor(pos[2] / 4.94)
+    for (let k = f - 2; k <= f + 2; k++) {
+      for (let j = 0; j < 6; j++) {
+        const t = ((j % 3) * Math.PI * 2) / 9
+        const a = (k * Math.PI * 2) / 3 + t + (j >= 3 ? Math.PI : 0)
+        const z = k * 4.94 + 2.48 + 4.94 * Math.max(0, (t - 0.34247) / 1.40946)
+        const v = [Math.cos(a) * 4.49 - pos[0], Math.sin(a) * 4.49 - pos[1], z - pos[2]]
+        const d = dot(v, v)
+        lights.push([d, dot(v, side), dot(v, sky), dot(v, fwd)])
+      }
+    }
+    lights.sort((a, b) => a[0] - b[0])
+    let lightset = []
+    for (const [d, x, y, z] of lights.slice(0, 10))
+      lightset.push(x, y, z, Math.max(0, 1 - d / Math.min(182, lights[10][0])))
+    gl.uniform4fv(pass.lamps, lightset)
+    if (mode === 5) {
+      let all = []
+      for (let k = f - 3; k <= f + 4; k++)
+        for (let j = 0; j < 18; j++)
+          if (j % 3 !== 1) {
+            const t = ((j + 0.5) * Math.PI) / 9
+            const p = [Math.cos(t) * 14.46 - pos[0], Math.sin(t) * 14.46 - pos[1], k * 4.94 - pos[2]],
+              d = dot(p, p),
+              forward = dot(fwd, p)
+            if (forward > -0.5) all.push([d, dot(p, side), dot(p, sky), forward])
+          }
+      all.sort((a, b) => a[0] - b[0])
+      let limit = Math.min(725, all[14]?.[0] || 725),
+        rings = new Float32Array(56)
+      all
+        .slice(0, 14)
+        .forEach(([d, x, y, z], i) => rings.set([x, y, z, Math.max(0, 1 - d / limit)], i * 4))
+      gl.uniform4fv(pass.rings, rings)
+    }
+    gl.uniform2f(pass.angle, sx, sy)
+    gl.uniform3f(pass.up, side[2], sky[2], fwd[2])
+  }
+  function finishStudio() {
+    const { w, h, main, aa, down, blur } = targets
+    if (aa) {
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, main.f)
+      gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT, gl.NEAREST)
+      gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT])
+    }
+    const bind = (k, t) => {
+      gl.activeTexture(gl.TEXTURE0 + k)
+      gl.bindTexture(gl.TEXTURE_2D, t)
+    }
+    gl.bindVertexArray(null)
+    gl.disable(gl.DEPTH_TEST)
+    bind(4, main.image)
+    bind(5, main.depth)
+    for (let [i, dest] of [down, blur, { f: null, w, h }].entries()) {
+      const pass = film[i]
+      gl.bindFramebuffer(gl.FRAMEBUFFER, dest.f)
+      gl.viewport(0, 0, dest.w, dest.h)
+      gl.useProgram(pass.pg)
+      gl.uniform1i(pass.ultra, mode === 5)
+      if (i === 0) practicals(pass)
+      gl.uniform2f(pass.px, (i === 1 ? 4 : 1) / w, (i === 1 ? 4 : 1) / h)
+      gl.uniform1f(pass.lens, w * sx * 0.5)
+      gl.uniform1i(pass.ms, !!aa)
+      bind(6, i === 0 ? null : i === 1 ? down.image : blur.image)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      calls++
+      tri++
+    }
+    gl.activeTexture(gl.TEXTURE0)
+    gl.enable(gl.DEPTH_TEST)
+  }
+
+  // Ultra textures and reflection probes
+  async function ultraMaps() {
+    const pg = progs[6].pg
+    gl.useProgram(pg)
+    for (let [name, unit] of [
+      ['largeMaps', 9],
+      ['surfaceMaps', 10],
+      ['probes', 11],
+      ['bounce', 12],
+      ['drum', 13],
+    ])
+      gl.uniform1i(gl.getUniformLocation(pg, name), unit)
+    const af = gl.getExtension('EXT_texture_filter_anisotropic')
+    async function decode(s) {
+      return createImageBitmap(new Blob([s], { type: 'image/webp' }), { colorSpaceConversion: 'none' })
+    }
+    async function array(index, name, w, h, aniso = 1) {
+      const t = gl.TEXTURE_2D_ARRAY,
+        images = payload[name],
+        mip = 1 + Math.floor(Math.log2(Math.max(w, h)))
+      gl.activeTexture(gl.TEXTURE0 + index)
+      gl.bindTexture(t, gl.createTexture())
+      gl.texStorage3D(t, mip, gl.RGBA8, w, h, images.length)
+      gl.texParameteri(t, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+      if (index === 11) gl.texParameteri(t, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+      if (af && !software && aniso > 1)
+        gl.texParameterf(
+          t,
+          af.TEXTURE_MAX_ANISOTROPY_EXT,
+          Math.min(aniso, gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)),
+        )
+      for (let i = 0; i < images.length; i++) {
+        const image = await decode(images[i])
+        if (image.width !== w || image.height !== h) throw Error('Invalid ' + name + ' size')
+        gl.texSubImage3D(t, 0, 0, 0, i, w, h, 1, gl.RGBA, gl.UNSIGNED_BYTE, image)
+        image.close()
+        images[i] = ''
+      }
+      gl.generateMipmap(t)
+      texBytes += (w * h * 4 * images.length * 4) / 3
+    }
+    await array(9, 'ultra', 4096, 4096, 4)
+    await array(10, 'nrm', 2048, 2048, 4)
+    await array(11, 'reflection', 640, 320)
+    for (let [index, name] of [
+      [12, 'light'],
+      [13, 'tower'],
+    ]) {
+      let image = await decode(payload[name]),
+        t = gl.TEXTURE_2D
+      gl.activeTexture(gl.TEXTURE0 + index)
+      gl.bindTexture(t, gl.createTexture())
+      gl.texImage2D(t, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image)
+      gl.texParameteri(t, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+      texBytes += image.width * image.height * 4
+      image.close()
+      payload[name] = ''
+    }
+    gl.activeTexture(gl.TEXTURE0)
+  }
+
+  // Hardware for the stairs, lamps and bridges
+  // A reusable assembly in the same local metric coordinate system as the Blender flight.
+  // Turned profiles have individual end faces, chamfers and continuous normals around the axis.
+  function fittings() {
+    const p = [],
+      idx = [],
+      ranges = [],
+      Z = [0, 0, 1],
+      X = [1, 0, 0],
+      Y = [0, 1, 0]
+    const mul = (a, k) => a.map((x) => x * k),
+      norm = (v) => mul(v, 1 / Math.max(1e-7, Math.hypot(...v)))
+    const cross = (a, b) =>
+      a.map((_, j) => a[(j + 1) % 3] * b[(j + 2) % 3] - a[(j + 2) % 3] * b[(j + 1) % 3])
+    const r = (t) => [Math.cos(t), Math.sin(t), 0],
+      s = (t) => [-Math.sin(t), Math.cos(t), 0]
+    const pol = (t, x, z, y = 0) => add([x * Math.cos(t), x * Math.sin(t), z], s(t), y)
+    function v(m, a, n) {
+      p.push([m, a, n])
+      return p.length - 1
+    }
+    function quad(a, b, c, d) {
+      idx.push(a, b, c, a, c, d)
+    }
+    function segment() {
+      let off = ranges.reduce((acc, b) => acc + b[1], 0),
+        l = [50, 50, 50],
+        h = [-50, -50, -50]
+      for (let i = off; i < idx.length; i++)
+        for (let j = 0; j < 3; j++) {
+          let x = p[idx[i]][1][j]
+          l[j] = Math.min(l[j], x)
+          h[j] = Math.max(h[j], x)
+        }
+      ranges.push([off, idx.length - off, ...l, ...h])
+    }
+    function shaft(m, at, unit, radius, length, sides = 10, bevel = 0) {
+      let axis = norm(unit),
+        u = norm(cross(axis, Math.abs(axis[2]) > 0.96 ? Y : Z)),
+        w = cross(axis, u)
+      const rr = (i) =>
+        add(mul(u, Math.cos((i * Math.PI * 2) / sides)), w, Math.sin((i * Math.PI * 2) / sides))
+      const rim = (t, rad, flat) =>
+        Array.from({ length: sides }, (_, i) =>
+          v(m, add(add(at, axis, t), rr(i), rad), flat ? mul(axis, flat) : rr(i)),
+        )
+      let a = rim(-length / 2 + bevel, radius, 0),
+        b = rim(length / 2 - bevel, radius, 0)
+      for (let i = 0; i < sides; i++) {
+        let j = (i + 1) % sides
+        quad(a[i], a[j], b[j], b[i])
+      }
+      for (let f of [-1, 1]) {
+        let c = rim((f * length) / 2, radius - bevel, f),
+          d = f > 0 ? b : a
+        if (bevel)
+          for (let i = 0; i < sides; i++) {
+            let j = (i + 1) % sides
+            quad(d[i], d[j], c[j], c[i])
+          }
+        for (let i = 1; i < sides - 1; i++) idx.push(c[0], c[i], c[i + 1])
+      }
+    }
+    function bar(m, at, a, b, c) {
+      for (let [x, y, z] of [
+        [a, b, c],
+        [b, c, a],
+        [c, a, b],
+      ])
+        for (let f of [-0.5, 0.5]) {
+          const o = add(at, x, f),
+            n = mul(norm(x), Math.sign(f))
+          quad(
+            ...[
+              [-0.5, -0.5],
+              [0.5, -0.5],
+              [0.5, 0.5],
+              [-0.5, 0.5],
+            ].map(([j, k]) => v(m, add(add(o, y, j), z, k), n)),
+          )
+        }
+    }
+    function bolt(at, axis, size) {
+      shaft(7, add(at, axis, 0.1 * size), axis, size * 1.44, size * 0.26, 12)
+      shaft(10, add(at, axis, 0.42 * size), axis, size, size * 0.46, 6, 0.0016)
+      shaft(12, add(at, axis, 0.668 * size), axis, size * 0.42, size * 0.048, 6)
+    }
+    // A brass lip with independent end joints, countersunk fixings, and a rubber insert.
+    const A = Math.asin(3.16 / 9.41),
+      W = (2 * Math.PI) / 3 - 2 * A,
+      H = 4.94
+    for (let j = 0; j < 28; j++) {
+      let t = A + (W * j) / 28,
+        z = (H * (j + 1)) / 28
+      for (let q = 0; q < 3; q++) {
+        let x = 4.284 + (q + 0.5) * 1.132,
+          axis = r(t),
+          y = s(t)
+        bar(6, pol(t, x, z - 0.014, -0.025), mul(axis, 1.128), mul(y, 0.012), mul(Z, 0.023))
+        bar(10, pol(t, x, z - 0.002, -0.026), mul(axis, 1.13), mul(y, 0.013), mul(Z, 0.005))
+        bar(12, pol(t, x, z + 0.005, 0.062), mul(axis, 1.128), mul(y, 0.018), mul(Z, 0.0033))
+        for (let edge of [-1, 1]) shaft(10, pol(t, x + 0.51 * edge, z + 0.006, 0.088), Z, 0.01, 0.003, 8)
+      }
+      if ((j + 1) % 7 === 0) segment()
+    }
+    // Return clips at the railing saddles and section joints.
+    for (let j = 1; j <= 7; j++) {
+      let u = j / 8,
+        t = A + W * u,
+        z = 0.065 + H * u
+      let tangent = norm(add(s(t), Z, H / (W * 7.902)))
+      const pt = pol(t, 7.902, z + 1.17)
+      shaft(7, pt, tangent, 0.0407, 0.091, 14, 0.0025)
+      for (let k of [-1, 1]) shaft(6, add(pt, tangent, 0.034 * k), tangent, 0.043, 0.0095, 14, 0.002)
+    }
+    for (let sign of [-1, 1])
+      for (let j = 0; j < 3; j++) {
+        let pt = [9.392 + 2.88 * j, sign * 1.652, 1.17]
+        shaft(7, pt, X, 0.042, 0.125, 16, 0.004)
+        for (let k of [-1, 1]) shaft(6, add(pt, X, k * 0.049), X, 0.044, 0.01, 16, 0.002)
+      }
+    segment()
+    // Small seals and backing screws on lanterns, not painted onto the glass.
+    for (let j = 0; j < 3; j++) {
+      let a = (j * 2 * Math.PI) / 9,
+        z = 2.48 + Math.max(0, (a - A) / W) * H
+      for (let k of [-1, 1]) {
+        let h = z + k * 0.615
+        shaft(6, pol(a, 4.393, h), Z, 0.135, 0.009, 26)
+        for (let v of [-1, 1]) {
+          bolt(pol(a, 4.2, z + k * 0.694, 0.172 * v), r(a), 0.014)
+          shaft(6, pol(a, 4.407, z, 0.134 * v), Z, 0.006, 1.33, 7)
+        }
+        for (let u of [-0.92, 0, 0.92]) {
+          let pt = add(pol(a, 4.393, z + k * 0.695), r(a + u), 0.154)
+          bolt(pt, r(a + u), 0.011)
+        }
+      }
+    }
+    // Copper screws seat into the enamelled index plate. A narrow folded edge protects its reveal.
+    for (let u of [0.481, 1.539]) {
+      bar(6, [4.195, u, 1.99], mul(X, 0.008), mul(Y, 0.009), mul(Z, 3.78))
+      for (let z of [0.363, 1.06, 2.14, 3.03, 3.61]) bolt([4.193, u, z], X, 0.013)
+    }
+    for (let j = 0; j < 12; j++) {
+      let a = -A + (((Math.PI * 2) / 3) * (j + 0.5)) / 12,
+        z = 0.965 + H * Math.max(0, Math.min(1, (a - A) / W))
+      if (0.023 < a && a < A + 0.115) continue
+      for (let q of [-0.049, 0.049]) bolt(pol(a, 4.154, z, q), r(a), 0.012)
+      shaft(6, pol(a, 4.177, z), r(a), 0.033, 0.018, 10, 0.002)
+    }
+    segment()
+    // Suspended brackets, gaskets and locknuts across the service void beneath each bridge.
+    for (let q of [-1, 1]) {
+      for (let j = 0; j < 7; j++) {
+        let x = 8.22 + 1.51 * j
+        for (let y of [1.061, 1.2]) {
+          shaft(10, [x, q * y, -0.542], X, 0.073, 0.068, 12, 0.004)
+          shaft(7, [x + 0.026, q * y, -0.542], X, 0.077, 0.008, 12)
+        }
+        bolt([x, q * 0.72, -0.638], mul(Z, -1), 0.026)
+        bolt([x, q * 1.294, -0.638], mul(Z, -1), 0.026)
+        bar(7, [x, q * 1.38, -0.59], mul(X, 0.079), mul(Y, 0.19), mul(Z, 0.055))
+      }
+      // The attachment plates sit just outside the finished cheek at the deck joints.
+      for (let j = 1; j <= 4; j++) {
+        let x = 8.22 + 1.51 * j
+        bar(7, [x, q * 1.781, 0.24], mul(X, 0.014), mul(Y, 0.0065), mul(Z, 1.315))
+        for (let h of [0.14, 0.71]) bolt([x + 0.065, q * 1.783, h], mul(Y, q), 0.018)
+      }
+    }
+    segment()
+    const buf = new Uint8Array(p.length * 20),
+      sh = new Int16Array(buf.buffer)
+    p.forEach(([m, a, n], i) => {
+      for (let k = 0; k < 3; k++) {
+        sh[10 * i + k] = Math.round(a[k] * 1300)
+        buf[20 * i + 8 + k] = Math.round(n[k] * 127)
+      }
+      sh[10 * i + 3] = m
+      sh[10 * i + 6] = Math.round((a[0] - 0.47 * a[1]) * 226)
+      sh[10 * i + 7] = Math.round((a[2] + 0.57 * a[1]) * 226)
+      buf.set([63, 72, 75, 196], i * 20 + 16)
+    })
+    const vao = gl.createVertexArray()
+    gl.bindVertexArray(vao)
+    buffer(gl.ARRAY_BUFFER, buf)
+    buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(idx))
+    for (let [i, n, t, norm, off] of [
+      [0, 4, gl.SHORT, false, 0],
+      [1, 3, gl.BYTE, true, 8],
+      [2, 2, gl.SHORT, false, 12],
+      [3, 4, gl.UNSIGNED_BYTE, true, 16],
+    ]) {
+      gl.vertexAttribPointer(i, n, t, norm, 20, off)
+      gl.enableVertexAttribArray(i)
+    }
+    return { vao, ranges }
+  }
+
+  // Scene assembly, camera and benchmarking
+  // Silhouette meshes for secondary levels of the speed preset.
+  // Match the dimensions, column bays and rail profile in the Blender model.
+  function silhouette(helix) {
+    const H = 4.94,
+      I = 4.12,
+      O = 8.03,
+      G = 17.45,
+      a = Math.asin(3.16 / (O + 1.38)),
+      d = Math.asin(3.16 / (G - 1.38))
+    const tau = 2 * Math.PI,
+      ca = Math.cos,
+      sa = Math.sin
+    const pts = [],
+      index = [],
+      ranges = []
+    const p = (t, r, h, l = 0) => [r * ca(t) - l * sa(t), r * sa(t) + l * ca(t), h]
+    function face(col, A, B, C, D, m = 2) {
+      let j = pts.length
+      for (let [x, y, z] of [A, B, C, D]) {
+        let c = typeof col === 'function' ? col(x, y, z) : col
+        pts.push([x, y, z, ...c, m])
+      }
+      index.push(j, j + 1, j + 2, j, j + 2, j + 3)
+    }
+    const gray = [29, 37, 41],
+      dim = [16, 22, 26],
+      edge = [13, 15, 16],
+      rim = [42, 53, 58],
+      lamp = [215, 196, 169]
+    function arc(t, b, r, s, z, h, col, n, rise = 0) {
+      for (let i = 0; i < n; i++) {
+        let x = t + ((b - t) * i) / n,
+          y = t + ((b - t) * (i + 1)) / n,
+          v = (rise * i) / n,
+          w = (rise * (i + 1)) / n
+        face(col, p(x, r, z + v), p(y, r, z + w), p(y, s, h + w), p(x, s, h + v))
+      }
+    }
+    function end() {
+      let first = ranges.reduce((v, r) => v + r[1], 0)
+      let box = [100, 100, 100, -100, -100, -100]
+      for (let i = first; i < index.length; i++) {
+        let v = pts[index[i]]
+        for (let j = 0; j < 3; j++) {
+          box[j] = Math.min(box[j], v[j])
+          box[j + 3] = Math.max(box[j + 3], v[j])
+        }
+      }
+      ranges.push([first, index.length - first, ...box])
+    }
+    if (helix) {
+      let B = tau / 3 - a
+      arc(0, Math.PI, I - 0.016, I - 0.016, 1.82, H + 1.88, [28, 31, 30], 16)
+      for (let j = 0; j < 3; j++) {
+        let t = (j * tau) / 9,
+          z = 2.48 + H * Math.max(0, Math.min(1, (t - a) / (B - a)))
+        face(
+          [238, 216, 187],
+          p(t, 4.36, z - 0.73, -0.13),
+          p(t, 4.36, z - 0.73, 0.13),
+          p(t, 4.36, z + 0.73, 0.13),
+          p(t, 4.36, z + 0.73, -0.13),
+        )
+      }
+      face(
+        [63, 27, 18],
+        p(0, 4.199, 0.08, 0.26),
+        p(0, 4.199, 0.08, 1.76),
+        p(0, 4.199, 3.67, 1.76),
+        p(0, 4.199, 3.67, 0.26),
+      )
+      arc(-a, a, I, O, 0, 0, [51, 49, 45], 5)
+      arc(-a, a, I, O, -0.48, -0.48, dim, 5)
+      arc(a, B, I, O, 0.085, 0.085, [49, 49, 44], 13, H)
+      arc(a, B, I, O, -0.48, -0.48, dim, 13, H)
+      arc(a, B, O, O, -0.48, 1.035, rim, 13, H)
+      arc(a, B, O, O, 1.035, 1.105, edge, 13, H)
+      arc(a, B, O, O, 1.16, 1.23, [38, 34, 30], 13, H)
+      end()
+      let line = [
+        [O * ca(a), O * sa(a)],
+        [8.22, 2.115],
+        [8.86, 1.78],
+        [15.76, 1.78],
+        [16.63, 2.05],
+        [G * ca(d), G * sa(d)],
+      ]
+      for (let j = 1; j < line.length; j++) {
+        let [x, u] = line[j - 1],
+          [y, v] = line[j]
+        for (let s of [-1, 1]) {
+          let A = [x, s * u],
+            B = [y, s * v]
+          for (let [base, top, col] of [
+            [-0.48, 0.96, gray],
+            [0.96, 1.04, edge],
+            [1.13, 1.2, [46, 39, 32]],
+          ])
+            face(col, [...A, base], [...B, base], [...B, top], [...A, top])
+        }
+        for (let z of [0, -0.48])
+          face(z ? dim : [49, 50, 48], [x, u, z], [y, v, z], [y, -v, z], [x, -u, z])
+      }
+      end()
+    } else {
+      for (let i = 0; i < 18; i++) {
+        let t = (tau * i) / 18,
+          b = t + tau / 36,
+          f = t - tau / 36
+        arc(f, b, 21.12, 21.12, -0.04, H, dim, 1)
+        arc(f, b, G, 21.65, 0, 0, [30, 31, 29], 2)
+        arc(f, b, G, 21.65, -0.49, -0.49, dim, 2)
+        let x = i % 9 === 0 ? t + d : f,
+          y = i % 9 === 0 ? t - d : b
+        for (let [bottom, top, col] of [
+          [-0.49, 0.965, gray],
+          [0.965, 1.056, edge],
+          [1.115, 1.185, rim],
+        ]) {
+          if (x < y) arc(x, y, G, G, bottom, top, col, 2)
+          else if (bottom < 0) arc(f, b, G, G, bottom, 0, col, 2)
+        }
+        for (let sign of [-1, 1]) {
+          let l = sign * 2.11
+          let c = [
+            [16, 20, 24],
+            [42, 35, 27],
+            [99, 73, 53],
+            [25, 25, 23],
+            [67, 51, 41],
+            [10, 17, 22],
+          ][(5 * i + (sign === 1 ? 2 : 1)) % 6]
+          face(
+            c,
+            p(t, 20.66, 0.98, l - 0.94),
+            p(t, 20.66, 0.98, l + 0.94),
+            p(t, 20.66, 2.83, l + 0.94),
+            p(t, 20.66, 2.83, l - 0.94),
+          )
+          let q = t + sign * 0.086
+          face(
+            [151, 147, 128],
+            p(q, 17.75, -0.71, -0.1),
+            p(q, 19.31, -0.71, -0.1),
+            p(q, 19.31, -0.71, 0.1),
+            p(q, 17.75, -0.71, 0.1),
+          )
+        }
+        face(
+          gray,
+          p(b, 20.14, 0, -0.41),
+          p(b, 20.14, H, -0.41),
+          p(b, 20.14, H, 0.41),
+          p(b, 20.14, 0, 0.41),
+        )
+        if (i % 3 !== 1) {
+          let off = p(b, 14.46, 0)
+          for (let j = 0; j < 10; j++) {
+            let a = (j * tau) / 10,
+              u = a + tau / 10
+            const part = (t, r, h) => add(off, p(t, r, h))
+            let c = (x, y, z) => {
+              let f = (1 - 0.25 * (x - off[0]) + 0.27 * (y - off[1])) * (z < 1 ? 1.14 : 0.83)
+              return [29 * f, 39 * f, 45 * f]
+            }
+            for (let [r, z, h, color] of [
+              [0.699, 0.266, H - 0.266, c],
+              [0.778, -0.29, 0.29, lamp],
+              [0.795, 0.29, 0.39, edge],
+              [0.795, -0.39, -0.29, edge],
+            ]) {
+              face(color, part(a, r, z), part(u, r, z), part(u, r, h), part(a, r, h))
+            }
+          }
+        }
+        if (i % 3 === 2) end()
+      }
+    }
+    let v = new Uint8Array(pts.length * 20),
+      s = new Int16Array(v.buffer)
+    pts.forEach(([x, y, z, r, g, b, m], i) => {
+      s[i * 10] = Math.round(x * 1300)
+      s[i * 10 + 1] = Math.round(y * 1300)
+      s[i * 10 + 2] = Math.round(z * 1300)
+      s[i * 10 + 6] = Math.round((x * 0.77 + y * 0.49) * 53)
+      s[i * 10 + 7] = Math.round((z + 0.21 * y) * 53)
+      v.set([r, g, b, m], i * 20 + 16)
+    })
+    const fast = gl.createVertexArray()
+    gl.bindVertexArray(fast)
+    buffer(gl.ARRAY_BUFFER, v)
+    buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(index))
+    for (let [i, n, type, norm, off] of [
+      [0, 4, gl.SHORT, false, 0],
+      [2, 2, gl.SHORT, false, 12],
+      [3, 4, gl.UNSIGNED_BYTE, true, 16],
+    ]) {
+      gl.vertexAttribPointer(i, n, type, norm, 20, off)
+      gl.enableVertexAttribArray(i)
+    }
+    return { fast, ranges }
+  }
+  const PV = `#version 300 es
+precision highp float;
+layout(location=0) in vec4 p;
+layout(location=2) in vec2 uv;
+layout(location=3) in vec4 col;
+uniform vec3 eye, side, sky, fwd, rot;
+uniform vec2 zoom;
+uniform bool amber;
+out vec3 rgb;
+out vec2 tx;
+flat out float band;
+void main(){
+ mat2 r=mat2(rot.x,rot.y,-rot.y,rot.x);
+ vec3 world=vec3(r*p.xy/1300.,p.z/1300.+rot.z);
+ vec3 v=world-eye;
+ float z=dot(v,fwd);
+ gl_Position=vec4(dot(v,side)*zoom.x,dot(v,sky)*zoom.y,z*1.0025-.30038,z);
+ rgb=col.rgb;
+ if(amber)rgb=mix(rgb,vec3(.95,.82,.71)*dot(rgb,vec3(.25,.65,.10)),.83);
+ float fog=clamp(z*.008,0.,.9);
+ rgb=mix(rgb,amber?vec3(.063,.056,.053):vec3(.081,.129,.156),fog);
+ band=floor(col.a*255.+.5);
+ tx=uv/226.;
+}
+`,
+    PF = `#version 300 es
+precision highp float;
+precision highp sampler2DArray;
+in vec3 rgb;
+in vec2 tx;
+flat in float band;
+uniform sampler2DArray scans;
+out vec4 result;
+void main(){
+ vec3 grain=texture(scans,vec3(tx,band)).rgb;
+ result=vec4(rgb*(grain*1.49+vec3(.319)),1.);
+}
+`
+  function fastBake(data) {
+    let a = new Uint8Array(data),
+      s = new Int16Array(a.buffer)
+    const albedo = [
+      [0.36, 0.34, 0.29],
+      [0.113, 0.11, 0.089],
+      [0.205, 0.19, 0.153],
+      [0.22, 0.232, 0.259],
+      [0.134, 0.14, 0.134],
+      [0.159, 0.148, 0.103],
+      [0.096, 0.079, 0.058],
+      [0.038, 0.038, 0.038],
+      [0.44, 0.25, 0.1],
+      [0.162, 0.036, 0.011],
+      [0.16, 0.14, 0.13],
+      [0.041, 0.058, 0.042],
+      [0.012, 0.012, 0.012],
+      [0.72, 0.66, 0.47],
+    ]
+    const glowing = [
+      [1, 0.951, 0.853],
+      [0.842, 0.779, 0.687],
+      [0.872, 0.802, 0.72],
+      [0.719, 0.79, 0.85],
+      [1, 0.713, 0.457],
+      [0.035, 0.055, 0.068],
+      [0.085, 0.066, 0.05],
+      [0.14, 0.107, 0.074],
+      [0.21, 0.166, 0.138],
+      [0.246, 0.216, 0.173],
+      [0.36, 0.279, 0.207],
+      [0.22, 0.26, 0.27],
+    ]
+    const layers = [0, 1, 2, 3, 2, 4, 5, 5, 5, 5, 5, 6, 1, 3]
+    const sz = [4.25, 3.9, 3.4, 2.9, 2.84, 1.7, 1, 1, 1, 1.47, 1.6, 1.7, 1, 3]
+    function film(x) {
+      x = x * 0.445
+      return Math.round(
+        Math.min(1, Math.pow((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.455)) * 255,
+      )
+    }
+    for (let i = 0; i < a.length; i += 20) {
+      let j = i >> 1,
+        m = s[j + 3],
+        ao = a[i + 19] / 255
+      for (let ch = 0; ch < 3; ch++) {
+        let g = a[i + 16 + ch] / 255
+        if (m >= 14) {
+          a[i + 16 + ch] = glowing[m - 14][ch] * 255
+          continue
+        }
+        let l = g * g * 1.92 + 0.015 + 0.009 * ch
+        if (m == 2) {
+          let xx = s[j] / 1300,
+            yy = s[j + 1] / 1300,
+            zz = s[j + 2] / 1300
+          let d2 = (xx - 4.21) ** 2 + (yy - 0.14) ** 2 + (zz - 2.56) ** 2
+          l =
+            (0.136 + 0.068 * ch) * (0.64 + 0.18 * Math.max(0, 1 - Math.abs(zz - 2.45) * 0.44)) +
+            0.41 * Math.min(l, 0.28) +
+            [0.38, 0.18, 0.082][ch] / (1 + 4 * d2)
+        }
+        if (m === 0 || m === 1 || m === 3) l += 0.043 + ch * 0.024
+        l *= 0.8 + 0.33 * ao
+        if (m == 0) l += 0.029 + 0.02 * ch
+        if (m == 6 || m == 7) l += 0.232
+        if (m == 9) l = 0.59 * l + 0.327
+        if (m == 4 || m == 5) l += 0.058
+        const c = albedo[m][ch] * (m == 13 ? 0.96 : l)
+        a[i + 16 + ch] = film(c + (m == 6 ? 0.014 : m == 7 ? 0.005 : 0.001))
+      }
+      a[i + 19] = m < 14 ? layers[m] : 0
+      let sc = sz[m] || 4
+      s[j + 6] = Math.round(s[j + 6] / sc)
+      s[j + 7] = Math.round(s[j + 7] / sc)
+    }
+    return a
+  }
+  const $ = (s) => document.querySelector(s)
+  const raw = !!payload.meta.raw,
+    opt = new URLSearchParams(location.search),
+    qa = opt.has('qa')
+  const canvas = $('canvas'),
+    stat = $('#stat'),
+    gl = canvas.getContext('webgl2', {
+      alpha: false,
+      antialias: false,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: false,
+    })
+  let software = false
+  let started = performance.now(),
+    vbo = 0,
+    texBytes = 0,
+    renderer,
+    card,
+    mode = 1,
+    mark = 0
+  let cams = payload.meta.cam,
+    sets = payload.meta.batches,
+    ins = payload.meta.ins
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+    add = (a, b, k = 1) => a.map((v, i) => v + k * b[i]),
+    rotZ = (a, ang) => [
+      a[0] * Math.cos(ang) - a[1] * Math.sin(ang),
+      a[1] * Math.cos(ang) + a[0] * Math.sin(ang),
+      a[2],
+    ]
+  const wait = () => new Promise((resolve) => requestAnimationFrame(resolve))
+  function program(quick, fast = false, plain = false, studio = false) {
+    let pg = gl.createProgram()
+    for (let [type, src] of [
+      [
+        gl.VERTEX_SHADER,
+        studio
+          ? VERT.replace(
+              'world=vec3(r*p.xy/1300.,p.z/1300.+rot.z);',
+              `
+ vec3 rawP=p.xyz/1300.;
+ // Offset the concrete infill inside the flared balustrade, away from its visible face.
+ if((p.w==3.||p.w==4.)&&rawP.x>7.4&&rawP.x<17.47&&abs(rawP.y)>1.674&&abs(rawP.y)<3.41&&rawP.z>=-.485&&rawP.z<.003){
+  rawP.y-=sign(rawP.y)*.014;
+ }
+ world=vec3(r*rawP.xy,rawP.z+rot.z);`,
+            )
+              .replace('out vec2 tc;', 'out vec3 local;out vec2 tc;')
+              .replace('vec3 v=world-eye;', 'local=p.xyz/1300.;vec3 v=world-eye;')
+              .replace('z*1.00083368-.1000417', 'z*1.0021678-.26')
+          : fast
+            ? PV
+            : VERT,
+      ],
+      [
+        gl.FRAGMENT_SHADER,
+        studio
+          ? studio === 2
+            ? ULTRA
+            : STUDIO
+          : fast
+            ? plain === 2
+              ? '#version 300 es\nprecision highp float;in vec3 rgb;out vec4 result;void main(){result=vec4(rgb,1.);}'
+              : plain
+                ? PF.replace('texture(scans,vec3(tx,band))', 'textureLod(scans,vec3(tx,band),2.)')
+                : PF
+            : quick
+              ? FRAG.replace('300 es', '300 es\n#define QUICK')
+              : FRAG,
+      ],
+    ]) {
+      let sh = gl.createShader(type)
+      gl.shaderSource(sh, src)
+      gl.compileShader(sh)
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(sh))
+      gl.attachShader(pg, sh)
+      gl.deleteShader(sh)
+    }
+    gl.linkProgram(pg)
+    if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(pg))
+    const p = { pg }
+    for (let k of ['rot', 'eye', 'side', 'sky', 'fwd', 'zoom', 'amber', 'gallery'])
+      p[k] = gl.getUniformLocation(pg, k)
+    return p
+  }
+  function buffer(kind, data) {
+    let b = gl.createBuffer()
+    gl.bindBuffer(kind, b)
+    gl.bufferData(kind, data, gl.STATIC_DRAW)
+    vbo += data.byteLength
+    return b
+  }
+  let pos, yaw, pitch, side, fwd, sky, sx, sy, calls, tri, progs, readyMs
+  function reset(i = mark) {
+    mark = i
+    pos = cams[i].slice(0, 3)
+    yaw = 0
+    pitch = 0
+    $('#view').selectedIndex = i
+  }
+  function basis() {
+    let [x0, y0, z0, w, x, y, z, l] = cams[mark]
+    side = rotZ([1 - 2 * y * y - 2 * z * z, 2 * (x * y + w * z), 2 * (x * z - w * y)], yaw)
+    let u = rotZ([2 * (x * y - w * z), 1 - 2 * x * x - 2 * z * z, 2 * (y * z + w * x)], yaw)
+    let f = rotZ([-2 * (x * z + w * y), -2 * (y * z - w * x), 2 * x * x + 2 * y * y - 1], yaw)
+    fwd = f.map((v, j) => v * Math.cos(pitch) + u[j] * Math.sin(pitch))
+    sky = u.map((v, j) => v * Math.cos(pitch) - f[j] * Math.sin(pitch))
+    sx = l / 18
+    sy = (sx * canvas.width) / canvas.height
+  }
+  function resize(width, override = false) {
+    let w = Number(width),
+      aspect = 2
+    const h = Math.round(w / aspect)
+    if (h > w) {
+      canvas.width = h > 1920 ? Math.round((w * 1920) / h) : w
+      canvas.height = Math.min(h, 1920)
+    } else {
+      canvas.width = w
+      canvas.height = h
+    }
+    gl.viewport(0, 0, canvas.width, canvas.height)
+    const native = $('#native').checked && !qa
+    canvas.style.width = native
+      ? Math.min(w / devicePixelRatio, innerWidth, innerHeight * 2) + 'px'
+      : 'min(100vw, 200vh)'
+    canvas.style.height = native
+      ? Math.min(w / devicePixelRatio / 2, innerWidth / 2, innerHeight) + 'px'
+      : 'min(50vw, 100vh)'
+  }
+  function setup(s, q, width) {
+    mode = q
+    $('#quality').selectedIndex = mode
+    reset(s)
+    resize(width, true)
+  }
+  function draw() {
+    basis()
+    const cine = mode >= 4
+    if (cine) startStudio()
+    else if (targets) dropTargets()
+    let p = progs[mode === 5 ? 6 : cine ? 5 : mode === 3 ? 3 : mode === 2 ? 2 : 0]
+    gl.useProgram(p.pg)
+    gl.texParameteri(
+      gl.TEXTURE_2D_ARRAY,
+      gl.TEXTURE_MIN_FILTER,
+      mode >= 2 && !cine ? gl.LINEAR_MIPMAP_NEAREST : gl.LINEAR_MIPMAP_LINEAR,
+    )
+    if (cine) {
+      if (mark === 2) gl.clearColor(0.265, 0.251, 0.236, 1)
+      else gl.clearColor(0.25, 0.297, 0.322, 1)
+    } else gl.clearColor(0.077, 0.098, 0.114, 1)
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+    gl.uniform3fv(p.eye, pos)
+    gl.uniform3fv(p.side, side)
+    gl.uniform3fv(p.sky, sky)
+    gl.uniform3fv(p.fwd, fwd)
+    gl.uniform2f(p.zoom, sx, sy)
+    gl.uniform1i(p.amber, mark === 2)
+    let planes = [fwd, add(fwd, side, sx), add(fwd, side, -sx), add(fwd, sky, sy), add(fwd, sky, -sy)]
+    calls = 0
+    tri = 0
+    function submit(idx, level, ang, detail) {
+      let c = Math.cos(ang),
+        s = Math.sin(ang),
+        dz = level * 4.94
+      let lod = sets[idx].lod[detail]
+      if (mode === 5) gl.uniform1i(p.gallery, idx === 1 || idx === 2)
+      if (mode === 3) {
+        let need = detail === 5 || idx >= 3 ? progs[4] : progs[3]
+        if (p !== need) {
+          gl.useProgram(need.pg)
+          p = need
+          gl.uniform3fv(p.eye, pos)
+          gl.uniform3fv(p.side, side)
+          gl.uniform3fv(p.sky, sky)
+          gl.uniform3fv(p.fwd, fwd)
+          gl.uniform2f(p.zoom, sx, sy)
+          gl.uniform1i(p.amber, mark === 2)
+        }
+      }
+      gl.bindVertexArray(mode >= 2 && !cine ? lod.fast : lod.vao)
+      gl.uniform3f(p.rot, c, s, dz)
+      let fr = planes.map((v) => [
+        v[0] * c + v[1] * s,
+        v[1] * c - v[0] * s,
+        v[2],
+        v[2] * dz - dot(pos, v),
+      ])
+      let first = -1,
+        count = 0
+      function flush() {
+        if (!count) return
+        gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, first * 4)
+        calls++
+        tri += count / 3
+        count = 0
+      }
+      for (let [offset, n, a, b, z, x, y, h] of lod.ranges) {
+        let reject = false
+        if (!raw)
+          for (let [u, v, w, t] of fr) {
+            if (u * (u < 0 ? a : x) + v * (v < 0 ? b : y) + w * (w < 0 ? z : h) + t < -0.04) {
+              reject = true
+              break
+            }
+          }
+        if (reject) {
+          flush()
+          continue
+        }
+        if (!count) first = offset
+        count += n
+      }
+      flush()
+    }
+    if (raw) {
+      for (let i = 0; i < 3; i++) for (let [level, angle] of ins[i]) submit(i, level, angle, 0)
+    } else {
+      let origin = Math.floor((pos[2] + 0.08) / 4.94),
+        limit = (Math.abs(fwd[2]) > 0.67 ? [28, 18, 9, 7, 29, 29] : [9, 6, 3, 2, 10, 12])[mode]
+      let focus = origin
+      if (fwd[2] < -0.28) focus--
+      for (let d = 0; d <= limit; d++)
+        for (let sign of d ? [1, -1] : [1]) {
+          let k = origin + sign * d
+          if (k < -20 || k > 31) continue
+          let ang = (k * 2 * Math.PI) / 3,
+            real = d <= 1,
+            at = Math.atan2(pos[1], pos[0])
+          for (let a of [ang, ang + Math.PI]) {
+            let facing = Math.cos(at - a - 0.3) > -0.24
+            let q =
+              mode === 3
+                ? k === focus && Math.cos(at - a - 0.3) > 0
+                  ? Math.abs(fwd[2]) > 0.67
+                    ? 3
+                    : 2
+                  : 5
+                : mode == 0
+                  ? d <= 1 && facing
+                    ? 0
+                    : d <= 2
+                      ? 1
+                      : d <= 4
+                        ? 2
+                        : 3
+                  : mode == 1
+                    ? real && facing
+                      ? 1
+                      : d <= 2
+                        ? 2
+                        : 3
+                    : k === focus && facing
+                      ? 2
+                      : 3
+            if (cine)
+              q =
+                d <= 1 && facing && Math.abs(fwd[2]) < 0.68
+                  ? 6
+                  : d <= 1 && facing
+                    ? 0
+                    : d <= 2
+                      ? 1
+                      : d <= 4
+                        ? 2
+                        : 3
+            if (mode === 5) {
+              if (d <= 1 && facing && Math.abs(fwd[2]) < 0.8) q = 6
+              if (Math.abs(fwd[2]) > 0.67 && d >= 3 && d <= 10) q = d < 5 ? 1 : 2
+            }
+            submit(0, k, a, q)
+            if (mode === 5 && d <= 2 && facing) submit(12, k, a, 0)
+          }
+          let l =
+            mode === 3
+              ? 5
+              : mode === 0 || cine
+                ? d === 0
+                  ? 0
+                  : d <= 2
+                    ? 1
+                    : d <= 3
+                      ? 2
+                      : 3
+                : mode == 1
+                  ? d == 0
+                    ? 1
+                    : d == 1
+                      ? 2
+                      : 3
+                  : 3
+          if (mode === 5) {
+            l = d === 0 ? 6 : d === 1 ? 0 : d <= 2 ? 1 : d <= 4 ? 2 : 3
+            if (Math.abs(fwd[2]) > 0.67) l = d === 0 ? 6 : d < 3 ? 0 : d < 6 ? 1 : d < 14 ? 2 : 3
+          }
+          submit((Math.abs(k) % 2) + 1, k, k === 1 && mode !== 5 ? 0 : ang, l)
+        }
+    }
+    for (let i = 3; i < 12; i++)
+      if (raw || Math.abs((i - 7) * 4.94 - pos[2]) < (mode === 3 ? 7 : mode === 2 ? 6 : 14))
+        submit(i, 0, 0, mode >= 2 && !cine ? 1 : 0)
+    if (cine) finishStudio()
+  }
+  const sample = new Uint8Array(4)
+  function sync() {
+    gl.readPixels(canvas.width >> 1, canvas.height >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sample)
+    if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw Error('WebGL rendering failed')
+  }
+  function picture(i, q, w) {
+    setup(i, q, w)
+    draw()
+    sync()
+    return { url: canvas.toDataURL('image/png'), tri, calls }
+  }
+  function stats(t) {
+    let arr = t.slice().sort((a, b) => a - b),
+      mean = t.reduce((x, y) => x + y, 0) / t.length
+    return {
+      frames: t.length,
+      meanMs: mean,
+      fps: 1000 / mean,
+      over33Ms: t.filter((x) => x > 1000 / 30).length,
+      worstMs: arr.at(-1),
+      medianMs: arr[Math.floor(arr.length * 0.5)],
+      p95Ms: arr[Math.ceil(arr.length * 0.95) - 1],
+    }
+  }
+  let busy = false,
+    dirty = true,
+    last = 0,
+    abortTest = false
+  async function measure(view, q, width, n, per = true) {
+    busy = true
+    setup(view, q, width)
+    let t = [],
+      cpu = [],
+      tris = 0,
+      dc = 0
+    for (let i = -3; i < n; i++) {
+      await wait()
+      let a = (i * Math.PI * 2) / n
+      reset(view)
+      yaw = 0.13 * Math.sin(a)
+      pitch = 0.052 * Math.cos(a)
+      basis()
+      pos = add(add(pos, side, 0.49 * Math.sin(a)), fwd, 0.19 * Math.cos(a))
+      let t0 = performance.now()
+      draw()
+      let t1 = performance.now()
+      sync()
+      let t2 = performance.now()
+      if (i >= 0) {
+        t.push(t2 - t0)
+        cpu.push(t1 - t0)
+        tris += tri
+        dc += calls
+      }
+    }
+    let ans = {
+      preset: raw ? 'Original' : ['High', 'Balanced', 'Low', 'Performance', 'Cinematic', 'Ultra'][q],
+      shot: view,
+      width,
+      height: canvas.height,
+      samples: q >= 4 && $('#ms').checked ? MS : 0,
+      ...stats(t),
+      cpuSubmissionMs: stats(cpu).meanMs,
+      triangles: Math.round(tris / n),
+      drawCalls: Math.round(dc / n),
+      times: t,
+    }
+    reset(view)
+    draw()
+    busy = false
+    last = performance.now()
+    return ans
+  }
+  async function run() {
+    if (!gl) throw Error('WebGL2 is unavailable on this browser.')
+    let ext = gl.getExtension('WEBGL_debug_renderer_info')
+    renderer = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)
+    software = /llvmpipe|swiftshader|software|basic render/i.test(renderer)
+    if (!qa && !software) {
+      $('#quality').selectedIndex = mode = 5
+      $('#res').value = 2560
+    }
+    if (software && !raw && !qa) {
+      $('#quality').selectedIndex = mode = 3
+      $('#res').value = 640
+      $('#native').checked = true
+    }
+    progs = [
+      program(false),
+      null,
+      program(false, true),
+      program(false, true, true),
+      program(false, true, 2),
+      program(false, false, false, true),
+      program(false, false, false, 2),
+    ]
+    let tx = gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, tx)
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 11, gl.RGBA8, 1024, 1024, 14)
+    texBytes = (14 * 4 * (4 ** 11 - 1)) / 3
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+    let loaded = Promise.all(
+      payload.images.map(async (src, id) => {
+        let bitmap = await createImageBitmap(new Blob([src], { type: 'image/webp' }), {
+          colorSpaceConversion: 'none',
+        })
+        gl.texSubImage3D(
+          gl.TEXTURE_2D_ARRAY,
+          0,
+          0,
+          0,
+          id,
+          1024,
+          1024,
+          1,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          bitmap,
+        )
+        bitmap.close()
+      }),
+    )
+    await MeshoptDecoder.ready
+    let file = payload.file
+    function decode([off, len], n, stride, type) {
+      let dst = new Uint8Array(n * stride)
+      MeshoptDecoder.decodeGltfBuffer(dst, n, stride, file.subarray(off, off + len), type)
+      return dst
+    }
+    for (let m of sets) {
+      let values = decode(m.encoded, m.count, 20, 'ATTRIBUTES')
+      buffer(gl.ARRAY_BUFFER, values)
+      for (let l of m.lod) {
+        gl.bindVertexArray((l.vao = gl.createVertexArray()))
+        l.ebo = buffer(gl.ELEMENT_ARRAY_BUFFER, decode(l.encoded, l.count, 4, 'TRIANGLES'))
+        for (let [i, n, type, norm, off] of [
+          [0, 4, gl.SHORT, false, 0],
+          [1, 3, gl.BYTE, true, 8],
+          [2, 2, gl.SHORT, false, 12],
+          [3, 4, gl.UNSIGNED_BYTE, true, 16],
+        ]) {
+          gl.vertexAttribPointer(i, n, type, norm, 20, off)
+          gl.enableVertexAttribArray(i)
+        }
+      }
+      if (!raw) {
+        buffer(gl.ARRAY_BUFFER, fastBake(values))
+        for (let l of m.lod.slice(m.lod.length <= 2 ? 0 : 2)) {
+          gl.bindVertexArray((l.fast = gl.createVertexArray()))
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, l.ebo)
+          for (let [i, n, type, norm, off] of [
+            [0, 4, gl.SHORT, false, 0],
+            [2, 2, gl.SHORT, false, 12],
+            [3, 4, gl.UNSIGNED_BYTE, true, 16],
+          ]) {
+            gl.vertexAttribPointer(i, n, type, norm, 20, off)
+            gl.enableVertexAttribArray(i)
+          }
+        }
+      }
+    }
+    if (!raw) {
+      sets[0].lod.push(silhouette(true))
+      ;[sets[0].lod[6], sets[0].lod[5]] = [sets[0].lod[5], sets[0].lod[6]]
+      let far = silhouette(false)
+      for (let i of [1, 2]) sets[i].lod.splice(5, 0, far)
+      sets.push({ lod: [fittings()] })
+    }
+    await loaded
+    payload.file = ''
+    payload.images = []
+    gl.generateMipmap(gl.TEXTURE_2D_ARRAY)
+    await studioMaps()
+    await ultraMaps()
+    gl.enable(gl.DEPTH_TEST)
+    gl.depthFunc(gl.LEQUAL)
+    resize(qa ? 640 : $('#res').value)
+    reset(0)
+    if (raw) mode = 0
+    draw()
+    sync()
+    readyMs = performance.now() - started
+    $('#message').hidden = true
+    window.trial = {
+      picture,
+      measure,
+      renderer,
+      readyMs,
+      texBytes,
+      vbo,
+      version: gl.getParameter(gl.VERSION),
+      raw,
+    }
+    if (qa) return
+    $('main').hidden = false
+    if (software) stat.textContent = 'Software graphics detected'
+    for (const e of document.querySelectorAll('select,#native,#ms'))
+      e.addEventListener('change', () => {
+        stat.textContent = ''
+      })
+    $('#ms').onchange = () => {
+      dirty = true
+    }
+    $('#native').onchange = () => {
+      resize($('#res').value)
+      dirty = true
+    }
+    $('#view').onchange = () => {
+      reset($('#view').selectedIndex)
+      dirty = true
+    }
+    $('#res').onchange = () => {
+      resize($('#res').value)
+      dirty = true
+    }
+    function setMode() {
+      mode = $('#quality').selectedIndex
+      dirty = true
+      $('#compare').textContent = mode === 5 ? 'Cinematic · B' : 'Ultra · B'
+      $('#ms').disabled = mode < 4 || !MS
+      $('#ms').parentElement.style.opacity = mode >= 4 ? '1' : '.48'
+    }
+    setMode()
+    $('#quality').onchange = setMode
+    function compare() {
+      if (busy) return
+      $('#quality').selectedIndex = mode === 5 ? 4 : 5
+      setMode()
+      stat.textContent = ''
+    }
+    $('#compare').onclick = compare
+    $('#shot').onclick = () => {
+      if (busy) return
+      draw()
+      let name = 'Deepwell-' + $('#quality').value + '-' + canvas.width + 'x' + canvas.height + '.png'
+      canvas.toBlob((file) => {
+        if (!file) return
+        let a = document.createElement('a')
+        a.href = URL.createObjectURL(file)
+        a.download = name
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(a.href), 12000)
+      }, 'image/png')
+    }
+    $('#reset').onclick = () => {
+      reset()
+      dirty = true
+    }
+    window.onresize = () => {
+      if (!busy) {
+        resize($('#res').value)
+        dirty = true
+      }
+    }
+    const presetNames = ['High', 'Balanced', 'Low', 'Performance', 'Cinematic', 'Ultra']
+    let names = ['East 42', 'Gallery', 'Shaft']
+    async function profile(target = 0, all = false) {
+      if (busy) return
+      const controls = document.querySelectorAll('main button,main input,select')
+      controls.forEach((c) => (c.disabled = true))
+      $('main').hidden = true
+      $('#eye').hidden = true
+      const initial = [mode, +$('#res').value]
+      abortTest = false
+      const original = { mark, pos: [...pos], yaw, pitch }
+      $('#timing').hidden = false
+      function caption(msg) {
+        $('#timing').textContent = msg + '  ·  Esc to stop'
+      }
+      function line(r) {
+        return (
+          names[r.shot].padEnd(9) +
+          r.fps.toFixed(1).padStart(5) +
+          ' fps  ' +
+          r.medianMs.toFixed(1) +
+          ' ms  ' +
+          r.p95Ms.toFixed(1) +
+          ' ms p95' +
+          (r.gpuMs ? '  ·  GPU ' + r.gpuMs.toFixed(1) + ' ms' : '')
+        )
+      }
+      function label(r) {
+        return (
+          r.preset +
+          ' · ' +
+          r.width +
+          ' × ' +
+          r.height +
+          (['Cinematic', 'Ultra'].includes(r.preset)
+            ? ' · ' + (r.samples ? r.samples + '× MSAA' : 'FXAA')
+            : '')
+        )
+      }
+      const choices = target
+        ? software
+          ? [
+              [3, 960],
+              [3, 640],
+              [3, 480],
+            ]
+          : [
+              [5, 3024],
+              [5, 2560],
+              [5, 1920],
+              [5, 1600],
+              [4, 1920],
+              [4, 1280],
+              [0, 1920],
+              [0, 1280],
+              [1, 1280],
+              [1, 960],
+              [2, 960],
+              [3, 960],
+              [3, 640],
+              [3, 480],
+            ]
+        : [initial]
+      const results = []
+      let r,
+        met = false
+      function reaches(d) {
+        return d.fps >= target * 0.985 && d.p95Ms <= (target === 30 ? 1000 / 30 : 18)
+      }
+      try {
+        if (all) {
+          for (let i = 0; i < 3; i++) {
+            caption(i + 1 + ' / 3 · ' + names[i])
+            results.push(await window.benchLive(i, ...initial, 150))
+          }
+          window.lastBench = { renderer, results, goal: 60, all: true }
+          stat.textContent =
+            label(results[0]) + ' · 150 frames each\n' + results.map(line).join('\n') + '\n' + renderer
+          return
+        }
+        for (let [q, w] of choices) {
+          caption(names[mark] + ' · ' + presetNames[q] + ' · ' + w + ' px')
+          $('#res').value = w
+          stat.textContent =
+            (target ? 'Testing ' + target + ' fps · ' : 'Timing · ') +
+            presetNames[q] +
+            ' · ' +
+            w +
+            ' × ' +
+            w / 2
+          r = await window.benchLive(mark, q, w, target ? 42 : 150)
+          if (target && reaches(r)) {
+            stat.textContent = 'Checking ' + presetNames[q] + ' over 120 frames…'
+            r = await window.benchLive(mark, q, w, 120)
+          }
+          results.push(r)
+          if (!target || reaches(r)) {
+            met = true
+            break
+          }
+        }
+        if (!met) r = results.reduce((a, b) => (b.p95Ms < a.p95Ms ? b : a))
+        $('#res').value = r.width
+        $('#quality').selectedIndex = mode = presetNames.indexOf(r.preset)
+        window.lastBench = { results, renderer, selected: r, met, goal: target }
+        stat.textContent =
+          (target
+            ? (met ? 'Selected for ' + target + ' fps' : 'Target missed · fastest p95') + '\n'
+            : '') +
+          r.fps.toFixed(1) +
+          ' fps · ' +
+          r.medianMs.toFixed(1) +
+          ' ms median · ' +
+          r.p95Ms.toFixed(1) +
+          ' ms p95' +
+          (r.gpuMs ? ' · GPU ' + r.gpuMs.toFixed(1) + ' ms' : '') +
+          '\n' +
+          r.triangles.toLocaleString() +
+          ' triangles · ' +
+          r.drawCalls +
+          ' calls · ' +
+          r.frames +
+          ' frames\n' +
+          label(r) +
+          '\n' +
+          renderer
+      } catch (e) {
+        stat.textContent = e.message
+        if (!abortTest) console.error(e)
+        $('#res').value = initial[1]
+        $('#quality').selectedIndex = initial[0]
+      } finally {
+        $('#timing').hidden = true
+        $('main').hidden = false
+        $('#eye').hidden = true
+        busy = false
+        abortTest = false
+        controls.forEach((c) => (c.disabled = false))
+        setMode()
+        resize($('#res').value)
+        reset(original.mark)
+        pos = original.pos
+        yaw = original.yaw
+        pitch = original.pitch
+        dirty = true
+      }
+    }
+    $('#all').onclick = () => profile(0, true)
+    $('#bench').onclick = () => profile()
+    $('#tune30').onclick = () => profile(30)
+    $('#tune60').onclick = () => profile(60)
+    const held = new Set()
+    const toggle = () => {
+      $('main').hidden = !$('main').hidden
+      $('#eye').hidden = !$('main').hidden
+    }
+    $('#eye').onclick = toggle
+    $('#hide').onclick = toggle
+    window.onkeydown = (e) => {
+      if (
+        !busy &&
+        ['Digit1', 'Digit2', 'Digit3'].includes(e.code) &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        e.target.tagName !== 'SELECT'
+      ) {
+        const [i, x, y, z, u, v] = [
+          [0, 7.52, -0.64, 1.59, 0.36, -0.084],
+          [0, 5.07, 2.68, 2.17, -0.7, 0.199],
+          [1, 9.73, 5.5, 9.7, 0.4, -0.3],
+        ][Number(e.code.slice(-1)) - 1]
+        reset(i)
+        pos = [x, y, z]
+        yaw = u
+        pitch = v
+        dirty = true
+        return
+      }
+      if (e.code === 'Escape' && busy) {
+        abortTest = true
+        return
+      }
+      if (e.code === 'KeyB' && !e.repeat) compare()
+      held.add(e.code)
+      if (!busy && e.code === 'KeyH' && !e.repeat) toggle()
+    }
+    window.onkeyup = (e) => held.delete(e.code)
+    window.onblur = () => held.clear()
+    canvas.onpointerdown = (e) => canvas.setPointerCapture(e.pointerId)
+    canvas.onpointermove = (e) => {
+      if (!busy && canvas.hasPointerCapture(e.pointerId)) {
+        yaw -= e.movementX * 0.003
+        pitch = Math.max(-1.55, Math.min(1.55, pitch - e.movementY * 0.003))
+        dirty = true
+      }
+    }
+    function step(t) {
+      requestAnimationFrame(step)
+      let dt = Math.min(0.15, (t - last) * 0.001)
+      last = t
+      if (busy) return
+      if (held.size) {
+        let speed = (held.has('ShiftLeft') ? 6 : 2.8) * dt
+        for (let [v, a, b] of [
+          [side, 'KeyD', 'KeyA'],
+          [fwd, 'KeyW', 'KeyS'],
+          [[0, 0, 1], 'KeyE', 'KeyQ'],
+        ]) {
+          pos = add(pos, v, (held.has(a) - held.has(b)) * speed)
+        }
+        dirty = true
+      }
+      if (dirty) {
+        draw()
+        dirty = false
+      }
+    }
+    requestAnimationFrame(step)
+  }
+
+  window.benchLive = async (view, q, width, n) => {
+    busy = true
+    setup(view, q, width)
+    let t = [],
+      cpu = [],
+      tris = 0,
+      dc = 0,
+      start,
+      prev
+    // Sample GPU time independently of requestAnimationFrame cadence where the browser allows it.
+    let timer = gl.getExtension('EXT_disjoint_timer_query_webgl2'),
+      pending = [],
+      times = []
+    function collect() {
+      if (!timer) return
+      if (gl.getParameter(timer.GPU_DISJOINT_EXT)) {
+        for (let query of pending) gl.deleteQuery(query)
+        pending = []
+        times = []
+        timer = null
+        return
+      }
+      while (pending.length && gl.getQueryParameter(pending[0], gl.QUERY_RESULT_AVAILABLE)) {
+        let q = pending.shift(),
+          ms = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6
+        if (ms > 0) times.push(ms)
+        gl.deleteQuery(q)
+      }
+    }
+    try {
+      function frame(i) {
+        if (abortTest) throw Error('Benchmark stopped')
+        let a = (i * Math.PI * 2) / n
+        reset(view)
+        yaw = 0.13 * Math.sin(a)
+        pitch = 0.052 * Math.cos(a)
+        basis()
+        pos = add(add(pos, side, 0.49 * Math.sin(a)), fwd, 0.19 * Math.cos(a))
+        draw()
+      }
+      for (let i = -6; i < 0; i++) {
+        await wait()
+        frame(i)
+      }
+      sync()
+      await wait()
+      start = prev = performance.now()
+      for (let i = 0; i < n; i++) {
+        if (abortTest) throw Error('Benchmark stopped')
+        let query = timer && i % 8 === 0 ? gl.createQuery() : null
+        if (query) gl.beginQuery(timer.TIME_ELAPSED_EXT, query)
+        let before = performance.now()
+        frame(i)
+        cpu.push(performance.now() - before)
+        if (query) {
+          gl.endQuery(timer.TIME_ELAPSED_EXT)
+          pending.push(query)
+        }
+        if (i % 8 === 7) collect()
+        tris += tri
+        dc += calls
+        await wait()
+        if (i === n - 1) sync()
+        let now = performance.now()
+        t.push(now - prev)
+        prev = now
+      }
+      let ans = {
+        preset: raw ? 'Original' : ['High', 'Balanced', 'Low', 'Performance', 'Cinematic', 'Ultra'][q],
+        shot: view,
+        width,
+        height: canvas.height,
+        samples: q >= 4 && $('#ms').checked ? MS : 0,
+        ...stats(t),
+        cpuSubmissionMs: stats(cpu).meanMs,
+        triangles: Math.round(tris / n),
+        drawCalls: Math.round(dc / n),
+        times: t,
+      }
+      collect()
+      if (times.length >= 3) {
+        ans.gpuMs = stats(times).medianMs
+        ans.gpuSamples = times
+      }
+      reset(view)
+      draw()
+      busy = false
+      last = performance.now()
+      return ans
+    } finally {
+      for (let query of pending) gl.deleteQuery(query)
+    }
+  }
+
+  return run()
+}

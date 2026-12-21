@@ -32,3 +32,19 @@ The supplied engine generates the geometry, procedural wear, sign graphics, stea
 Both staircases and the gallery fittings are procedural geometry authored for Deepwell. The two Apple TV+ stills linked in the [comparison notes](references/studies.md) belong to their respective rights holders and are excluded from the source archive and runtime assets.
 
 The level markers, bridge webs, stair hardware and residential trim are generated locally for this project. The separate visual review uses reduced photographs with attribution for direct comparison. It is outside the game and the source distribution.
+
+## Ultra viewer and comparison
+
+The geometry in `src/ultra/scene/compact.bin` and the matched comparison images in `public/compare.html` come from the original Deepwell Blender study and its WebGL viewers. The lightmaps and reflection probes are Cycles bakes. The grading table was generated from Blender’s AgX transform. Meshoptimizer decodes the geometry in the browser. Its MIT notice is in [THIRD_PARTY.txt](public/THIRD_PARTY.txt).
+
+The maps in `src/ultra/scene` are derived from the following [Poly Haven CC0 scans](https://polyhaven.com/license). The c and n pairs supply base color, normal and roughness layers. The hd, ultra and normal maps provide additional resolution.
+
+| Layers | Source |
+| --- | --- |
+| c0, n0, hd0, ultra0, normal0 | [Concrete Wall 009](https://polyhaven.com/a/concrete_wall_009) |
+| c1, n1 | [Concrete Wall 006](https://polyhaven.com/a/concrete_wall_006) |
+| c2, n2, hd1, ultra1, normal1 | [Concrete Wall 007](https://polyhaven.com/a/concrete_wall_007) |
+| c3, n3, hd2, ultra2, normal2 | [Dirty Concrete](https://polyhaven.com/a/dirty_concrete) |
+| c4, n4 | [Scuffed Cement](https://polyhaven.com/a/scuffed_cement) |
+| c5, n5, hd3, ultra3, normal3 | [Metal Plate 02](https://polyhaven.com/a/metal_plate_02) |
+| c6, n6 | [Green Metal Rust](https://polyhaven.com/a/green_metal_rust) |
