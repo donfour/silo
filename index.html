@@ -4,12 +4,72 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
     <meta name="theme-color" content="#141613" />
-    <title>Deepwell — Underground City</title>
+    <title>Deepwell Ultra · WebGL2</title>
     <link rel="icon" href="data:," />
-    <script type="module" crossorigin src="./assets/index-DUxks-Zw.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DV7Xf_Kb.css">
+    <script type="module" crossorigin src="./assets/index-CgNgV7eN.js"></script>
   </head>
   <body>
     <output hidden id="meter"></output><canvas style="display: block"></canvas>
+    <section id="ultra" hidden>
+      <p id="message" role="status">Loading Deepwell Ultra…</p>
+      <p id="fallback" hidden><a href="?walk">Open the walkable city</a></p>
+      <main hidden>
+        <header>
+          <i></i><strong>DEEPWELL</strong><span>ULTRA</span><button id="hide">Hide · H</button>
+        </header>
+        <div id="settings">
+          <select id="view" aria-label="View">
+            <option>East 42</option>
+            <option>Gallery</option>
+            <option>Shaft</option>
+          </select>
+          <select id="quality" aria-label="Quality">
+            <option>High</option>
+            <option selected>Balanced</option>
+            <option>Low</option>
+            <option>Performance</option>
+            <option>Cinematic</option>
+            <option>Ultra</option>
+          </select>
+          <select id="res" aria-label="Render resolution">
+            <option value="3840">3840 × 1920</option>
+            <option value="3456">3456 × 1728</option>
+            <option value="3024">3024 × 1512</option>
+            <option value="2880">2880 × 1440</option>
+            <option value="2560">2560 × 1280</option>
+            <option value="1920">1920 × 960</option>
+            <option value="1600">1600 × 800</option>
+            <option value="1280" selected>1280 × 640</option>
+            <option value="960">960 × 480</option>
+            <option value="640">640 × 320</option>
+            <option value="480">480 × 240</option>
+          </select>
+        </div>
+        <div id="opts">
+          <label title="Multisample anti-aliasing in Cinematic and Ultra"
+            ><input type="checkbox" id="ms" checked /> MSAA</label
+          ><label><input type="checkbox" id="native" /> 1∶1 pixels</label
+          ><button id="shot" title="Download a PNG at render resolution" style="margin-left: auto">
+            Save PNG</button
+          ><button id="reset">Reset view</button>
+        </div>
+        <div><button id="all">Test all views</button><button id="bench">Run benchmark</button></div>
+        <div id="rate">
+          <button id="compare">Compare · B</button><button id="tune30">Find 30 fps</button
+          ><button id="tune60">Find 60 fps</button>
+        </div>
+        <div id="stat" role="status"></div>
+        <small
+          >Drag to look &nbsp; · &nbsp; WASD to fly &nbsp; · &nbsp; Q / E down / up &nbsp; · &nbsp; Shift
+          fast<br />B compares Ultra and Cinematic from the same position.<br />Press 1, 2 or 3 for a
+          close look at the lamps, steps or landing.</small
+        >
+        <nav aria-label="More views">
+          <a href="?walk">Walk the city</a><a href="./compare.html">Compare with Blender</a>
+        </nav>
+      </main>
+      <button id="eye" hidden>Show controls</button>
+      <aside id="timing" hidden></aside>
+    </section>
   </body>
 </html>
