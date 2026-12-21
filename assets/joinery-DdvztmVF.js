@@ -1,1 +1,0 @@
-var e=new URL(`joinery-BdohxVAn.bin`,import.meta.url).href;export{e as default};
