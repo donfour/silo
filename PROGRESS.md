@@ -115,3 +115,9 @@ The [verification notes](PERFORMANCE.md#verification-for-the-ios-revision) cover
 The root opens the East 42 bridge on Best. Low and Medium adjust the rendering cost while keeping the same scene and walker. Removed the alternate viewers, comparison page, camera presets, benchmark and flight controls. Old query bookmarks go to the root. Desktop users click once for pointer lock and press Esc to return to the controls. Phone users steer and look with independent touches.
 
 The clean install, build, navigation, texture and quality checks passed. The unpacked architectural mesh export matched byte for byte after removing unused objects. Playwright verified pointer lock, rotation without dragging, walking, Escape, quality changes and simultaneous touch input in Chromium. Inspected the 1920 × 960 4× MSAA path on Mesa with the software resolution cap overridden for the test, plus portrait and landscape WebKit renders with a phone profile. The WebKit test used the fallback maps. A physical phone and Apple GPU were unavailable for this release check.
+
+## Opening titles
+
+Adopted the first interface study for the Silo walk. The SVG lettering, procedural paper and dust spiral fade away on the first successful frame. Graphics quality is behind the sliders. Touch hints retire on use. The desktop overlay disappears during mouse capture. Cinematic+ and the phone resource budgets are unchanged.
+
+Inspected Chromium desktop and WebKit phone-profile captures of the title, East 42 and the quality menu. Tested reduced motion and keyboard, pointer-lock and simultaneous touch input. A fresh install regenerated all three title textures and reproduced the production build byte for byte. Physical iPhone testing remains outside this environment.

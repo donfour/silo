@@ -7,7 +7,7 @@ const urls = import.meta.glob(
   { eager: true, query: '?url&no-inline', import: 'default' },
 )
 
-export async function load(gl, status) {
+export async function load(gl) {
   const mobile = mobileProfile(navigator)
   const astc = mobile && gl.getExtension('WEBGL_compressed_texture_astc')
   const data = {}
@@ -22,17 +22,14 @@ export async function load(gl, status) {
   const entries = Object.keys(urls).filter(
     (name) => name.startsWith('./scene/') && (!mobile || /\.(bin|rgb)$/.test(name)),
   )
-  let complete = 0
   await Promise.all(
     entries.map(async (name) => {
       data[name.slice('./scene/'.length)] = await read(name)
-      status('Loading materials', ++complete / entries.length)
     }),
   )
   const image = (key, scaled = false) =>
     mobile ? () => read((scaled ? './mobile/' : './scene/') + key + '.webp') : data[key + '.webp']
   const series = (prefix, count) => Array.from({ length: count }, (_, i) => image(prefix + i, true))
-  status('Lighting the stairwell')
   const payload = {
     gl,
     meta,

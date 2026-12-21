@@ -70,3 +70,9 @@ The two reference stills linked in [the reference log](references/studies.md) an
 ## Mobile material pack
 
 The WebP and KTX files in `src/ultra/mobile/` are resized or compressed derivatives of the existing Ultra maps credited above. The compressed height data contains the red channel of the Extreme relief maps. The underlying Poly Haven scans retain their CC0 license. The [offline packing script](scripts/cinematic/mobile.mjs) uses [sharp](https://sharp.pixelplumbing.com/) and [Basis Universal](https://github.com/BinomialLLC/basis_universal) (Apache-2.0). The mobile viewer uploads the pre-encoded ASTC blocks directly.
+
+## Opening titles
+
+The Silo wordmark in `src/title/silo.svg` and the favicon are vector redraws based on the [title card](https://www.artofthetitle.com/title/silo/) from [Antibody’s main titles](https://antibody.tv/works/silo/), with typography credited to Eddy Herringson. Silo and its marks belong to their respective rights holders. This is an independent fan project with no official affiliation.
+
+The dust, stair silhouette and paper grain come from `scripts/assets/titles.mjs`. The desktop controls use IBM Plex Mono Medium under the [SIL Open Font License](public/IBM-Plex-Mono-NOTICE.txt).

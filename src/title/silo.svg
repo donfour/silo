@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 612 48" fill="currentColor" role="img" aria-label="Silo">
+ <path d="M70 0H7Q0 0 0 7v14q0 6.4 7 6.4h47q2 0 2 2v5q0 2-2 2H0V48h63q7 0 7-7V25q0-7-7-7H16q-2 0-2-2v-3.7q0-1.7 2-1.7h54Z"/>
+ <path d="M207.5 0H222v48h-14.5zM360 0h13.5v36H423v12h-63z"/>
+ <path fill-rule="evenodd" d="M544 0h61q7 0 7 7v34q0 7-7 7h-61q-7 0-7-7V7q0-7 7-7Zm10 11q-2.5 0-2.5 2.5v20q0 2.5 2.5 2.5h41q2.5 0 2.5-2.5v-20q0-2.5-2.5-2.5Z"/>
+</svg>

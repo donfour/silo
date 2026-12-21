@@ -1,3 +1,4 @@
+import { qualityMenu } from './quality-menu.js'
 import { load } from './ultra/load.js'
 import { controls } from './controls.js'
 import { mobileProfile } from './ultra/mobile.js'
@@ -5,7 +6,6 @@ import { mobileProfile } from './ultra/mobile.js'
 const canvas = document.querySelector('canvas')
 const loading = document.querySelector('#loading')
 const message = document.querySelector('#message')
-const progress = document.querySelector('progress')
 const retry = document.querySelector('#retry')
 const ui = document.querySelector('main')
 const level = document.querySelector('#level')
@@ -17,8 +17,8 @@ if (location.search || location.hash || location.pathname.endsWith('/index.html'
 let stopped = false
 let preset = 'best'
 try {
-  if (sessionStorage.getItem('deepwell:retry') === 'low') preset = 'low'
-  sessionStorage.removeItem('deepwell:retry')
+  if (sessionStorage.getItem('silo:retry') === 'low') preset = 'low'
+  sessionStorage.removeItem('silo:retry')
 } catch {
   /* Browser storage is optional. */
 }
@@ -28,13 +28,16 @@ function fail(reason) {
   stopped = true
   if (document.pointerLockElement) document.exitPointerLock()
   ui.hidden = true
+  loading.removeAttribute('aria-hidden')
   loading.hidden = false
-  progress.hidden = true
+  loading.classList.remove('revealing')
+  loading.classList.add('failed')
+  message.classList.remove('sr-only')
   message.textContent = reason
   retry.hidden = false
   retry.onclick = () => {
     try {
-      sessionStorage.setItem('deepwell:retry', 'low')
+      sessionStorage.setItem('silo:retry', 'low')
     } catch {}
     location.reload()
   }
@@ -46,18 +49,13 @@ async function start() {
     antialias: false,
     powerPreference: 'high-performance',
   })
-  if (!gl) return fail('Deepwell needs a browser with WebGL 2 and hardware acceleration.')
+  if (!gl) return fail('Silo needs a browser with WebGL 2 and hardware acceleration.')
   canvas.addEventListener(
     'webglcontextlost',
     () => fail('Graphics interrupted. Retry on Low to use less memory.'),
     { once: true },
   )
-  const scene = await load(gl, (text, amount) => {
-    if (stopped) return
-    message.textContent = text + '…'
-    if (amount) progress.value = amount
-    else progress.removeAttribute('value')
-  })
+  const scene = await load(gl)
   if (stopped) return
   const mobile = mobileProfile(navigator)
   let dirty = true,
@@ -73,19 +71,24 @@ async function start() {
     },
     mobile,
   )
-  const buttons = [...document.querySelectorAll('#quality button')]
-  function select(name) {
+  const select = qualityMenu((name) => {
     preset = name
     scene.configure(preset)
-    for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.quality === preset))
     dirty = true
-  }
+  })
   select(preset)
   scene.draw()
   if (gl.getError() !== gl.NO_ERROR) throw Error('The graphics driver rejected the initial frame.')
-  loading.hidden = true
+  // Keep the title over the canvas until the first frame is ready. Start
+  // navigation immediately, without a minimum wait or a progress estimate.
   ui.hidden = false
-  for (const button of buttons) button.onclick = () => select(button.dataset.quality)
+  loading.setAttribute('aria-hidden', 'true')
+  loading.classList.add('revealing')
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) loading.hidden = true
+  else
+    setTimeout(() => {
+      if (!stopped) loading.hidden = true
+    }, 500)
   let resize
   window.addEventListener('resize', () => {
     clearTimeout(resize)

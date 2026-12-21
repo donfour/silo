@@ -1,16 +1,16 @@
-# Deepwell
+# Silo
 
 [**Walk the staircase**](https://donfour.github.io/silo/)
 
-![The East 42 bridge and spiral staircase](public/deepwell.jpg)
+![The East 42 bridge and spiral staircase](public/silo.jpg)
 
 An open-ended first-person walk through the bridges, galleries and double helix of a 120-level underground city. You start on the East 42 bridge facing the stairs. Follow either flight to the next landing, or cross a bridge to walk the outer gallery.
 
 ## Controls
 
-- **Desktop** · Click the scene once to capture the mouse. Move the mouse to look around, use **WASD** to walk and hold **Shift** to run. Press **Esc** to release the cursor and show the quality settings.
-- **Touch** · Move with the left thumbstick and swipe the scene to look around. Both controls work together.
-- **Quality** · Every visit starts on **Best** using Cinematic+. Choose **Medium** or **Low** for a lighter rendering load. Changing quality keeps your position.
+- **Desktop** · Click the scene once to capture the mouse. Move the mouse to look around, use **WASD** to walk and hold **Shift** to run. Press **Esc** to release the cursor and bring back the controls.
+- **Touch** · Drag the four arrows at bottom left to move and swipe the scene to look around. Both controls work together.
+- **Quality** · Open the sliders at the top right to change quality. Every visit starts on **Best** using Cinematic+. Choose **Medium** or **Low** for a lighter rendering load. Changing quality keeps your position.
 
 The walk needs a recent WebGL2 browser. If the browser blocks pointer lock, mouse movement still turns the camera within the window. Click again or press Esc to return to the controls.
 
@@ -39,6 +39,12 @@ BASE=http://127.0.0.1:4173/ npm run test:browser
 ```
 
 The Playwright checks exercise desktop and touch input, quality switching, and old bookmarks. Screenshots go to `.local/walk/`. Set `CHROMIUM` to use a system browser. The mobile check emulates a touch device. Testing on physical phones is still needed to validate hardware memory limits.
+
+## Opening titles
+
+The SVG title fades into the live staircase when the first frame is ready. The paper texture, spiral and dust layers are checked in. Run `npm run titles` to regenerate them from a fixed seed. The dust animation and fade respect the reduced motion setting on your device.
+
+This is an independent fan project. The title treatment draws on [Antibody’s opening sequence](https://antibody.tv/works/silo/). See the [credits](ASSET_LICENSES.md#opening-titles) for details.
 
 ## Rendering and assets
 

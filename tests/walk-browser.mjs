@@ -50,15 +50,50 @@ async function check(phone) {
     })
     const url = new URL(BASE)
     url.search = '?walk&shot=3&fly&benchmark&rev=' + Date.now()
-    await page.goto(url.href)
+    // Hold the architecture request only in the test so a fast cache hit
+    // cannot skip the title check. No timing controls ship in the viewer.
+    let release
+    const gate = new Promise((resolve) => {
+      release = resolve
+    })
+    await page.route('**/assets/compact-*.bin', async (route) => {
+      await gate
+      await route.continue()
+    })
+    try {
+      await page.goto(url.href)
+      assert.ok(await page.locator('#loading .logo').isVisible())
+      assert.equal(await page.locator('progress').count(), 0)
+      assert.equal(await page.locator('main').isVisible(), false)
+      await page.screenshot({ path: OUT + '/' + name + '-title.png' })
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      const animation = await page
+        .locator('.dust')
+        .evaluate((el) => getComputedStyle(el, '::before').animationName)
+      assert.equal(animation, 'none')
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+    } finally {
+      release()
+    }
     await page.waitForFunction(
       () => document.querySelector('#loading').hidden || !document.querySelector('#retry').hidden,
     )
     assert.deepEqual(errors, [])
     assert.equal(await page.locator('#retry').isVisible(), false)
     assert.equal(page.url(), new URL('./', BASE).href)
+    assert.equal(await page.title(), 'Silo')
+    const settings = page.locator('#settings')
+    const menu = page.locator('#quality')
+    const press = (item) => (phone ? item.tap() : item.click())
+    const choose = async (name) => {
+      await press(settings)
+      assert.equal(await settings.getAttribute('aria-expanded'), 'true')
+      await press(menu.getByRole('button', { name, exact: true }))
+      assert.equal(await menu.isVisible(), false)
+    }
+    assert.equal(await menu.isVisible(), false)
     assert.deepEqual(await page.locator('#quality button').allTextContents(), ['Low', 'Medium', 'Best'])
-    const selected = () => page.locator('#quality [aria-pressed=true]').innerText()
+    const selected = () => page.locator('#quality [aria-pressed=true]').textContent()
     assert.equal(await selected(), 'Best')
     assert.equal(await page.locator('#stick').isVisible(), phone)
     assert.equal(await page.locator('#enter').isVisible(), !phone)
@@ -70,11 +105,15 @@ async function check(phone) {
     const pose = await page.evaluate(() => window.pose)
     assert.ok(Math.abs(pose.eye[0] - 12.35) < 0.005)
     await page.screenshot({ path: OUT + '/' + name + '.png' })
+    await press(settings)
+    await page.screenshot({ path: OUT + '/' + name + '-settings.png' })
+    if (phone) await page.touchscreen.tap(520, 235)
+    else await page.keyboard.press('Escape')
+    assert.equal(await menu.isVisible(), false)
+    assert.equal(await page.evaluate(() => document.pointerLockElement === null), true)
     const sizes = {}
     for (const q of ['Medium', 'Low']) {
-      const button = page.getByRole('button', { name: q, exact: true })
-      if (phone) await button.tap()
-      else await button.click()
+      await choose(q)
       assert.equal(await selected(), q)
       sizes[q] = await width()
     }
@@ -111,7 +150,7 @@ async function check(phone) {
       await page.waitForFunction(
         () => document.querySelector('canvas').width < document.querySelector('canvas').height,
       )
-      await page.getByRole('button', { name: 'Best' }).tap()
+      await choose('Best')
       await page.screenshot({ path: OUT + '/portrait.png' })
     } else {
       await page.locator('#enter').click()
@@ -130,7 +169,7 @@ async function check(phone) {
       await page.waitForFunction(
         () => !document.pointerLockElement && !document.body.classList.contains('exploring'),
       )
-      await page.locator('[data-quality="best"]').click()
+      await choose('Best')
       assert.equal(await width(), best)
       console.log(name, 'pointer lock, mouse look, WASD, Esc, Best restored')
     }

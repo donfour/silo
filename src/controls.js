@@ -85,6 +85,7 @@ export function controls(canvas, rotate, mobile) {
     const length = Math.hypot(dx, dy)
     const radius = r.width * 0.32
     const scale = length < 3 ? 0 : 1 / Math.max(radius, length)
+    if (scale) root.classList.add('steered')
     stick.x = dx * scale
     stick.y = dy * scale
     thumb.style.transform = 'translate(' + stick.x * radius + 'px,' + stick.y * radius + 'px)'
