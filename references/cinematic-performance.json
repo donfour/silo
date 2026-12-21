@@ -1,0 +1,212 @@
+{
+  "baseline": "d0e37b6",
+  "revision": "a7feda9",
+  "browser": "Chromium 156.0.8078.79",
+  "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+  "fixed": {
+    "width": 1920,
+    "height": 960,
+    "msaa": 4,
+    "temporalSamples": 2,
+    "views": [
+      {
+        "camera": "East 42",
+        "baseline": {
+          "triangles": 1684704,
+          "geometryCalls": 97,
+          "pngSHA256": "7653d789698bd689bb008bb1a27a48887348dd14f56080eb22a70ae8bb10793e"
+        },
+        "current": {
+          "triangles": 1029809,
+          "geometryCalls": 83,
+          "pngSHA256": "7653d789698bd689bb008bb1a27a48887348dd14f56080eb22a70ae8bb10793e"
+        }
+      },
+      {
+        "camera": "Gallery",
+        "baseline": {
+          "triangles": 2130681,
+          "geometryCalls": 108,
+          "pngSHA256": "66e8ea668be3887b1b4e3249ad30e2d8ea249c37b974b0a4d6aabdd39578b690"
+        },
+        "current": {
+          "triangles": 1445516,
+          "geometryCalls": 96,
+          "pngSHA256": "66e8ea668be3887b1b4e3249ad30e2d8ea249c37b974b0a4d6aabdd39578b690"
+        }
+      },
+      {
+        "camera": "Shaft",
+        "baseline": {
+          "triangles": 3429271,
+          "geometryCalls": 355,
+          "pngSHA256": "3120f684bd99cbe5f74bc17272f5b09d5d97f8b38b858e3905876302422b6b68"
+        },
+        "current": {
+          "triangles": 2693487,
+          "geometryCalls": 343,
+          "pngSHA256": "3120f684bd99cbe5f74bc17272f5b09d5d97f8b38b858e3905876302422b6b68"
+        }
+      },
+      {
+        "camera": "Crossing",
+        "baseline": {
+          "triangles": 1427382,
+          "geometryCalls": 86,
+          "pngSHA256": "ca050383892145e764abc485779d7981f3dd69a4f198c5538238357fc8a195e2"
+        },
+        "current": {
+          "triangles": 860417,
+          "geometryCalls": 71,
+          "pngSHA256": "ca050383892145e764abc485779d7981f3dd69a4f198c5538238357fc8a195e2"
+        }
+      },
+      {
+        "camera": "Deep shaft",
+        "baseline": {
+          "triangles": 3667850,
+          "geometryCalls": 399,
+          "pngSHA256": "f06ea26c9a7f41ab096a18d9d7619a3dfbd9d17847b39d67fd14fcf8c8341f09"
+        },
+        "current": {
+          "triangles": 2931129,
+          "geometryCalls": 385,
+          "pngSHA256": "f06ea26c9a7f41ab096a18d9d7619a3dfbd9d17847b39d67fd14fcf8c8341f09"
+        }
+      }
+    ]
+  },
+  "motion": {
+    "syncEachFrame": true,
+    "warmups": 3,
+    "software": true,
+    "views": [
+      {
+        "camera": "Deep shaft",
+        "baseline": {
+          "width": 480,
+          "height": 240,
+          "samples": 4,
+          "frames": 5,
+          "meanMs": 7956.74,
+          "worstMs": 9600,
+          "medianMs": 7674,
+          "p95Ms": 9600,
+          "cpuSubmissionMs": 8.46,
+          "triangles": 3687568,
+          "drawCalls": 398,
+          "times": [
+            9600,
+            7570,
+            6674.6,
+            8265.1,
+            7674
+          ]
+        },
+        "current": {
+          "width": 480,
+          "height": 240,
+          "samples": 4,
+          "frames": 5,
+          "meanMs": 7990.06,
+          "worstMs": 10092.8,
+          "medianMs": 7281,
+          "p95Ms": 10092.8,
+          "cpuSubmissionMs": 14.84,
+          "triangles": 2954858,
+          "drawCalls": 385,
+          "times": [
+            10092.8,
+            8980.3,
+            6608.5,
+            7281,
+            6987.7
+          ]
+        }
+      },
+      {
+        "camera": "Shaft",
+        "baseline": {
+          "width": 480,
+          "height": 240,
+          "samples": 4,
+          "frames": 5,
+          "meanMs": 5855.16,
+          "worstMs": 6398.1,
+          "medianMs": 5993.3,
+          "p95Ms": 6398.1,
+          "cpuSubmissionMs": 6.84,
+          "triangles": 3440682,
+          "drawCalls": 355,
+          "times": [
+            6398.1,
+            6230.6,
+            5313.5,
+            5993.3,
+            5340.3
+          ]
+        },
+        "current": {
+          "width": 480,
+          "height": 240,
+          "samples": 4,
+          "frames": 5,
+          "meanMs": 6105.9,
+          "worstMs": 7290.4,
+          "medianMs": 5985.4,
+          "p95Ms": 7290.4,
+          "cpuSubmissionMs": 6.44,
+          "triangles": 2683671,
+          "drawCalls": 345,
+          "times": [
+            7290.4,
+            6356.8,
+            5985.4,
+            5045.3,
+            5851.6
+          ]
+        }
+      }
+    ]
+  },
+  "singleDraw": {
+    "width": 640,
+    "height": 320,
+    "msaa": 4,
+    "temporalSamples": 1,
+    "uncached": {
+      "g0": {
+        "tri": 1067224,
+        "calls": 70
+      },
+      "g3": {
+        "tri": 666536,
+        "calls": 37
+      },
+      "g6": {
+        "tri": 1320566,
+        "calls": 79
+      }
+    },
+    "current": {
+      "g0": {
+        "tri": 614328,
+        "calls": 119,
+        "changedPixels": 0,
+        "peakChannelError": 0
+      },
+      "g3": {
+        "tri": 291038,
+        "calls": 77,
+        "changedPixels": 0,
+        "peakChannelError": 0
+      },
+      "g6": {
+        "tri": 849683,
+        "calls": 147,
+        "changedPixels": 0,
+        "peakChannelError": 0
+      }
+    }
+  }
+}

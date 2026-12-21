@@ -89,3 +89,11 @@ Compared the deployed Cinematic+ build at `6d84c19` with two production stills. 
 Tuned wall spill, step contact, pane deposits, the shadow under each return and the cool rim of the galleries. Checked the crossing against six landmarks, separate color patches and level lighting. The added measurement scripts work offline. The TV images stay outside the repository.
 
 See the [review log](screenshots/helix/README.md) for render comparisons, blind votes and limitations. Future work includes recasting the slab undersides with longer, shallower recesses, baking light transfer against the new section and collecting overlapping calibrated views before attempting a tighter reconstruction. The [Apple GPU measurements](PERFORMANCE.md) describe the earlier version.
+
+## Cinematic+ performance pass
+
+Locked the reviewed helix, bridge and lighting at `cinematic-helix-v1` (`d0e37b6`). Captured a reference set before changing the render path. Deep shaft was the slowest Apple GPU view, with 49 ms median and 53 ms p95 across 150 moving frames.
+
+The renderer now evaluates the existing GLSL mould once per section shape with WebGL2 transform feedback. The gallery and ordinary stair keep their original normals. Only the two widened stair sections store additional normals. All mesh LODs reuse these buffers. Small indexed groups have tighter bounds, with guard space for temporal sampling. The shader, detail distances, texture maps and sample counts retain the original visual settings.
+
+The automated checks cover both submission paths, conservative clipping and navigation. Custom QA views now restore the named camera they borrow. See [performance notes](PERFORMANCE.md) for image parity, device measurements and remaining work.

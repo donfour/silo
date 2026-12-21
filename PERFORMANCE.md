@@ -70,3 +70,71 @@ Chromium under Playwright reported `ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits)
 | Shaft | 355 | 3,429,271 |
 | Crossing | 86 | 1,427,382 |
 | Deep shaft | 399 | 3,667,850 |
+
+## Cinematic+ performance pass
+
+The visual baseline is [cinematic-helix-v1](https://github.com/donfour/silo/tree/cinematic-helix-v1) at `d0e37b6`. The optimized build keeps the reviewed staircase, lighting, camera positions, detail distances, material maps and postprocessing. See the [capture hashes, counters and timing samples](references/cinematic-performance.json).
+
+### Hardware baseline
+
+The user reported these results from **Test all views** on Apple GPU at 1600 × 800 with 4× MSAA and 150 moving frames per camera. The device model and browser version are unknown. The middle time in the viewer is the median. FPS comes from mean frame time.
+
+| Camera | FPS | Median ms | p95 ms |
+| --- | ---: | ---: | ---: |
+| East 42 | 34.0 | 29.0 | 31.0 |
+| Gallery | 28.0 | 36.0 | 39.0 |
+| Shaft | 23.7 | 42.0 | 45.0 |
+| Crossing | 37.4 | 27.0 | 30.0 |
+| Deep shaft | 20.2 | 49.0 | 53.0 |
+
+To repeat on hardware, use [Cinematic+](https://donfour.github.io/silo/?cinematic) and [Cinematic+ with the section cache and new culling disabled](https://donfour.github.io/silo/?cinematic&uncached). Press **H**, choose 1600 × 800 and 4× MSAA, then **Test all views**. Use the same browser and window size. Run one tab at a time. Both paths share the new state caching. The tag preserves the complete original renderer. The browser exposes the detailed results as `window.lastBench.results`, including CPU submission time, submitted triangle counts and GPU timer samples when supported.
+
+### Rendering changes and costs
+
+- WebGL2 transform feedback evaluates the existing GLSL deformation once for the ordinary staircase, two passing bay widths and two galleries. The cache reuses the same vertex buffers across levels and across index sets. Only the widened sections store adjusted normals. Access to the original coordinates for texture mapping and baked lighting is unchanged.
+- Index ranges are subdivided in their original order into groups of up to 384 triangles. Each group uses the bounds of its transformed vertices. The view test allows for the temporal offsets. Accessory bounds also include the rail and concrete offsets. Contiguous ranges and short gaps merge into a single draw. No depth approximation, occluder proxy, face removal or timed visibility reuse is involved.
+- Browsers with `WEBGL_multi_draw` submit multiple visible spans in one API call. On other devices, the renderer merges larger gaps and issues ordinary indexed draws. The latter can increase draw counts. Fully rejected submissions skip shader state and vertex array changes. An unavailable cache entry falls back to the original vertex math.
+- Geometry buffer allocation grows from 49,724,816 to 63,830,376 bytes. The extra 14.1 MB is generated locally. Setup includes five buffer readbacks to construct the bounds and additional CPU memory for group metadata. There is no per-frame readback for visibility. The interactive benchmark uses synchronization at the boundaries, whereas the offline timing check synchronizes each frame.
+
+### Visual parity and submitted work
+
+Chromium 156.0.8078.79 on Debian 13 used ANGLE and Mesa llvmpipe (LLVM 19.1.7), AMD EPYC 9V74, four CPU cores available, software WebGL2. The table uses the fixed marks at 1920 × 960, 4× MSAA, two temporal samples. Calls count WebGL geometry submissions, counting a multi-draw as one API call. A single call may still execute many spans on the driver. Timings for screenshot encoding are excluded.
+
+| Camera | Baseline triangles | Current triangles | Reduction | Geometry calls |
+| --- | ---: | ---: | ---: | ---: |
+| East 42 | 1,684,704 | 1,029,809 | 38.9% | 97 → 83 |
+| Gallery | 2,130,681 | 1,445,516 | 32.2% | 108 → 96 |
+| Shaft | 3,429,271 | 2,693,487 | 21.5% | 355 → 343 |
+| Crossing | 1,427,382 | 860,417 | 39.7% | 86 → 71 |
+| Deep shaft | 3,667,850 | 2,931,129 | 20.1% | 399 → 385 |
+
+The five fixed views submitted 8,960,358 triangles in total, down 27.4% from 12,339,888. All five PNG files matched the tagged build byte for byte. These counts describe geometry work. Frame time also depends on rasterization, texture access, shader execution, MSAA resolve and postprocessing.
+
+With multi-draw forced off, three walking views at 640 × 320 and one temporal sample also matched the uncached path exactly. At the stair, bridge rail and lower landing, calls increased from 70, 37 and 79 to 119, 77 and 147 respectively. This tradeoff needs hardware measurement on browsers lacking the extension.
+
+Three independent blind reviews of the new Crossing and Deep shaft stills found no obvious holes or clipping. All six choices identified the production still correctly. The existing differences in fixture variation, bridge junctions and far lighting remain visible. This pass makes no change to those artistic choices.
+
+### Timing diagnostic
+
+The two shaft cameras ran with 4× MSAA at 480 × 240. Each run used the same moving poses, three warm-up frames and five measured frames. The test synchronizes with WebGL after each draw and excludes PNG encoding. Both shaft runs used the software renderer without another capture job rendering during the timed frames.
+
+| Camera | Moving triangles, mean | Calls, mean | Submission, mean ms | Frame, mean ms | Frame, median ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Deep shaft | 3,687,568 → 2,954,858 | 398 → 385 | 8.46 → 14.84 | 7,957 → 7,990 | 7,674 → 7,281 |
+| Shaft | 3,440,682 → 2,683,671 | 355 → 345 | 6.84 → 6.44 | 5,855 → 6,106 | 5,993 → 5,985 |
+
+The Deep shaft median fell 5.1% and the Shaft median changed less than 0.2%. Mean frame times increased 0.4% and 4.3% respectively. This short software test establishes no consistent speedup. CPU scheduling and driver queuing affect both timings. No Apple GPU results have been collected for the optimized build. Recheck all five views at the hardware baseline before making decisions about further optimization.
+
+### Repeatable tests
+
+With a preview server on port 4198, run the following from the repository root. Set `CHROMIUM` to your Chromium executable if Playwright's installed browser is unavailable. For a hardware run use `GPU=1`. For Mesa software WebGL use `MESA=1 EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=4`.
+
+```sh
+node tests/sections.mjs
+export BASE=http://127.0.0.1:4198/
+WIDTH=1920 SAMPLES=2 SHOTS=0,1,2,3,4 node tests/cinematic-perf.mjs
+SINGLE=1 SHOTS=g0,g3,g6 OUT=.local/perf/single-check node tests/cinematic-perf.mjs
+WIDTH=480 FRAMES=5 SHOTS=4,2 OUT=.local/perf/motion node tests/cinematic-perf.mjs
+```
+
+The comparison runs the uncached and optimized paths in separate browsers. Set `REFERENCE` to the root URL of a separately served baseline with a trailing slash to compare two builds. The test stores PNGs and JSON under `OUT` and fails on any decoded RGB difference. It expects the same graphics backend in both launches. Exact matches on one backend do not establish equivalence on every driver or at every possible camera pose.

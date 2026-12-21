@@ -10,6 +10,8 @@
 
 Use **WASD** to move and drag to look. Double-click to lock the mouse and press **Esc** to release. Hold **Shift** to run. **F** switches between walking and flight. **H** opens the controls. **B** compares Ultra from the current position.
 
+[Performance notes and comparison instructions](PERFORMANCE.md#cinematic-performance-pass) · [Uncached comparison](https://donfour.github.io/silo/?cinematic&uncached) · [Locked visual release](https://github.com/donfour/silo/tree/cinematic-helix-v1)
+
 The revised staircase opens into a wider passing bay every third level. Two narrower bridges connect each landing to the outer gallery. Moving through the shaft reveals the backs of the fixtures, the crossbeams, the stair underside and the changing mix of warm and cool light.
 
 [Before and after](screenshots/helix/comparison.jpg) · [Gallery and blind tests](screenshots/helix/README.md) · [Build, assets and testing](scripts/cinematic/README.md) · [Previous study](screenshots/cinematic/README.md)
