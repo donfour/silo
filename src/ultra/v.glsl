@@ -6,6 +6,9 @@ layout(location=2) in vec2 uv;
 layout(location=3) in vec4 col;
 uniform vec3 eye, side, sky, fwd, rot;
 uniform vec2 zoom;
+#ifdef EXTREME
+uniform vec2 jitter;
+#endif
 out vec2 tc;
 out vec3 world,N;
 out vec4 irradiance;
@@ -20,4 +23,7 @@ void main(){
  M=int(p.w+.5);
  float z=dot(v,fwd);
  gl_Position=vec4(dot(v,side)*zoom.x,dot(v,sky)*zoom.y,z*1.00083368-.1000417,z);
+#ifdef EXTREME
+ gl_Position.xy+=jitter*gl_Position.w;
+#endif
 }

@@ -1,6 +1,6 @@
 # Deepwell
 
-[Open Ultra](https://donfour.github.io/silo/) · [Compare Ultra, Cinematic and Blender](https://donfour.github.io/silo/compare.html) · [Walk the city](https://donfour.github.io/silo/?walk)
+[Try Extreme](https://donfour.github.io/silo/?extreme) · [Open Ultra](https://donfour.github.io/silo/) · [Compare Ultra, Cinematic and Blender](https://donfour.github.io/silo/compare.html) · [Walk the city](https://donfour.github.io/silo/?walk)
 
 ## Ultra staircase
 
@@ -9,6 +9,14 @@ The default demo is a free-flight WebGL2 study of the staircase, bridge and gall
 Drag to look. Fly with **WASD**, change height with **Q** and **E**, and hold **Shift** for speed. **1**, **2** and **3** show close-ups. **B** switches Ultra and Cinematic in place, **H** toggles controls, and **Save PNG** captures the scene at the selected resolution.
 
 **Test all views** runs 150 moving frames each at East 42, Gallery and Shaft. Use the same resolution and MSAA for comparisons. The viewer reports GPU timing where the browser supports it. See [the renderer and runtime assets](src/ultra/) and [credits](ASSET_LICENSES.md). This viewer has no collision or interiors. For ground movement, select **Walk the city**.
+
+### Extreme preset
+
+[Launch Extreme](https://donfour.github.io/silo/?extreme) or choose **Extreme** in the quality menu. Press **B** or tap the comparison button to switch between Ultra and Extreme at the same camera position. Return to Cinematic to restore the original comparison.
+
+Extreme adds screen-space reflection rays, a baked 3D light and distance field, lamp contact shadows, horizon-based ambient occlusion, volumetric scattering, close-up parallax and temporal anti-aliasing. It uses WebGL2 and loads about 5 MB of additional assets on demand. Off-screen reflections are approximate. The direct link starts at 1920 × 960 on desktop GPUs or 1600 × 800 on touch devices, with up to 4× MSAA. Software renderers start at 640 × 320. The ordinary demo keeps its existing defaults.
+
+Run **Test all views** to measure your device. To reduce cost, lower the resolution or uncheck **MSAA**. Temporal anti-aliasing stays enabled in Extreme. See the [bake and test instructions](scripts/extreme/README.md) for the algorithms, dependencies and limitations.
 
 ## Walkable city
 

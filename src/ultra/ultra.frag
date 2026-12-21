@@ -6,7 +6,10 @@ in vec3 world,N,local;
 in vec2 tc;
 in vec4 irradiance;
 flat in int M;
-out vec4 result;
+layout(location=0) out vec4 result;
+#ifdef EXTREME
+// EXTREME_MATERIAL
+#endif
 uniform sampler2DArray scans,largeMaps,surfaceMaps,probes;
 uniform sampler2D bounce,drum;
 uniform vec3 rot;
@@ -183,6 +186,9 @@ void main(){
  float az=atan(local.y,local.x);
  float ao=irradiance.a;
  vec3 c;
+#ifdef EXTREME
+ surface=vec4(0.);
+#endif
  if(m<14){
   float k=float(layer[m]);
   vec2 st=tc/a.a;
@@ -196,6 +202,10 @@ void main(){
   }
   if(m==9)st=st*.69+vec2(.19,.136);
   float hd=k==0.?0.:k==2.?1.:k==3.?2.:k==5.?3.:-1.;
+#ifdef EXTREME
+  float cavity;
+  st=reliefUV(st,hd,dx,dy,dFdx(world),dFdy(world),view,normalize(N),d,cavity);
+#endif
   vec3 tex=hd>=0.?textureGrad(largeMaps,vec3(st,hd),dx,dy).rgb:textureGrad(scans,vec3(st,k),dx,dy).rgb;
   vec3 nr;
   if(hd>=0.){
@@ -319,6 +329,18 @@ void main(){
   if(m==12)c*=.41;
   if(m==5)c+=vec3(.04,.036,.03);
   if(m==7||m==6)c+=vec3(.003,.004,.005);
+#ifdef EXTREME
+  // Linear reflectivity and gloss. Unlit emitters leave this attachment at zero.
+  float reflectance=m==6?.82:m==9?.31:m==7?.51:m==10?.62:m==8?.49:
+    m==4?.148:m==5?.27:m<4?.063:.018;
+  surface=vec4(encodeNormal(n),gloss,reflectance);
+  c*=cavity;
+  // Keep a fraction of probe light in reserve for the traced lobe.
+  c-=min(.43*c,refl*(.17+.18*metal));
+  if(m==9)c*=vec3(.91,.94,1.);
+  if(m==6||m==7)c*=vec3(.90,.94,.98);
+  if(m==4)c*=1.+.12*smoothstep(.38,.62,gloss);
+#endif
   if(m==13)c=a.rgb*1.72*(.71+.46*filth);
  }else if(m<=18){
   vec2 uv=vec2(world.x+world.y,world.z);
@@ -344,6 +366,9 @@ void main(){
   float gleam=texture(scans,vec3(tc*.18,1.)).g;
   c+=vec3(.018,.04,.052)*(.51+.53*cos(world.z*6.1))*(.33+1.42*gleam);
   c+=lighting(world,normalize(N),view,.43,.26,.83,m)*.38;
+#ifdef EXTREME
+  surface=vec4(encodeNormal(normalize(N)),.76,.52);
+#endif
  }
  if(r<7.79&&m<=9&&m!=2&&az>.299&&az<1.786){
   float t=28.*((az-A)/W);

@@ -48,3 +48,7 @@ The maps in `src/ultra/scene` are derived from the following [Poly Haven CC0 sca
 | c4, n4 | [Scuffed Cement](https://polyhaven.com/a/scuffed_cement) |
 | c5, n5, hd3, ultra3, normal3 | [Metal Plate 02](https://polyhaven.com/a/metal_plate_02) |
 | c6, n6 | [Green Metal Rust](https://polyhaven.com/a/green_metal_rust) |
+
+## Extreme preset
+
+The WebP height layers in `src/ultra/extreme/relief.webp` are derived from the CC0 displacement scans for Concrete Wall 009, Concrete Wall 007, Dirty Concrete and Metal Plate 02 linked above. [The download script](scripts/extreme/relief.py) records each source and SHA-256 checksum. The radiance and distance volume in `src/ultra/extreme/field.bin` is generated from the Deepwell meshes using [Intel Embree](https://github.com/RenderKit/embree) (Apache-2.0) offline. The viewer ships the baked data and does not redistribute the Embree library.

@@ -29,6 +29,7 @@
             <option>Performance</option>
             <option>Cinematic</option>
             <option>Ultra</option>
+            <option>Extreme</option>
           </select>
           <select id="res" aria-label="Render resolution">
             <option value="3840">3840 × 1920</option>
@@ -45,7 +46,7 @@
           </select>
         </div>
         <div id="opts">
-          <label title="Multisample anti-aliasing in Cinematic and Ultra"
+          <label title="Multisample anti-aliasing in Cinematic, Ultra and Extreme"
             ><input type="checkbox" id="ms" checked /> MSAA</label
           ><label><input type="checkbox" id="native" /> 1∶1 pixels</label
           ><button id="shot" title="Download a PNG at render resolution" style="margin-left: auto">
@@ -60,8 +61,8 @@
         <div id="stat" role="status"></div>
         <small
           >Drag to look &nbsp; · &nbsp; WASD to fly &nbsp; · &nbsp; Q / E down / up &nbsp; · &nbsp; Shift
-          fast<br />B compares Ultra and Cinematic from the same position.<br />Press 1, 2 or 3 for a
-          close look at the lamps, steps or landing.</small
+          fast<br /><span id="compareHelp">B compares Ultra and Cinematic from the same position.</span
+          ><br />Press 1, 2 or 3 for a close look at the lamps, steps or landing.</small
         >
         <nav aria-label="More views">
           <a href="?walk">Walk the city</a><a href="./compare.html">Compare with Blender</a>

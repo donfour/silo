@@ -6,6 +6,33 @@ import ULTRA from './ultra.frag?raw'
 
 export function start(payload) {
   // Post-processing and render targets
+  let extreme = null,
+    previous = null,
+    phase = 0,
+    jitter = [0, 0],
+    settle = 0
+  const offsets = [
+    [0, 0],
+    [-0.5, 0.33],
+    [0.5, -0.77],
+    [-0.75, -0.11],
+    [0.25, 0.56],
+    [-0.25, -0.56],
+    [0.75, 0.11],
+    [0.0, 0.66],
+  ]
+  function invalidateHistory() {
+    previous = null
+    phase = 0
+    settle = 0
+  }
+  async function loadExtreme() {
+    if (extreme) return
+    const { prepare } = await import('./extreme/index.js')
+    extreme = await prepare(gl, program, pass, HEADER, STOCK)
+    progs[7] = extreme.surface
+    texBytes += extreme.bytes
+  }
   let film = null,
     targets = null,
     MS = 0
@@ -84,6 +111,7 @@ void main(){
     HEADER +
     `
 float depth(vec2 v){return .13/(1.0010839-texture(zbuf,v).r);}
+// EXTREME_COMBINE
 float occlusion(float z){
  if(z>31.)return 1.;
  vec2 stepPx=vec2(1.,0.);
@@ -127,7 +155,14 @@ vec3 soften(vec3 c){
   vec3 bound=clamp(c,low-.006,high+.012);
   c=mix(c,bound,same*.95);
   float peak=abs(c.g-src.g);
+#ifdef EXTREME
+  // Temporal accumulation already filters subpixel detail. Keep the formwork
+  // pores and the fine patina on metal, except at isolated high-contrast peaks.
+  c+=clamp(c-src,-.016,.016)*.32;
+  c=mix(c,src,.31*smoothstep(.036,.14,peak));
+#else
   c=mix(c,src,.144+.346*smoothstep(.032,.134,peak));
+#endif
  }
  if(contrast<.041)return c;
  vec2 j=vec2(d.y,-d.x)*px/contrast;
@@ -137,7 +172,11 @@ vec3 soften(vec3 c){
 void main(){
  vec3 a=soften(texture(frame,at).rgb);
  float z=depth(at);
+#ifdef EXTREME
+ vec3 rgb=composite(lin(a),z);
+#else
  vec3 rgb=lin(a)*occlusion(z);
+#endif
  vec3 haze=texture(glow,at).rgb*.2;
  for(int j=1;j<6;j++){
   vec2 k=vec2(0,(float(j)*1.72-.54)*px.y*4.);
@@ -154,7 +193,11 @@ void main(){
  c+=haze*vec3(.062,.048,.039);
  c=mix(c,vec3(dot(c,vec3(.29,.58,.13))),.055);
  float dust=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+#ifdef EXTREME
+ result=temporal(c+(dust-.5)*.007,z);
+#else
  result=vec4(c+(dust-.5)*.009,1.);
+#endif
 }`
   function pass(src) {
     const pg = gl.createProgram()
@@ -178,10 +221,22 @@ void main(){
       ['zbuf', 5],
       ['glow', 6],
       ['grade', 3],
+      ['rayImage', 0],
+      ['surfaceMap', 1],
+      ['history', 9],
+      ['field', 14],
     ])
       gl.uniform1i(get(k), i)
     return {
       pg,
+      axes: get('axes'),
+      previousAxes: get('previousAxes'),
+      previousLens: get('previousLens'),
+      shift: get('shift'),
+      eye: get('eye'),
+      jitter: get('jitter'),
+      phase: get('phase'),
+      reuse: get('reuse'),
       lamps: get('lamps[0]'),
       up: get('up'),
       angle: get('angle'),
@@ -274,12 +329,21 @@ void main(){
     film = [pass(FLARE), pass(SPREAD), pass(STOCK)]
   }
   function dropTargets() {
+    invalidateHistory()
     if (!targets) return
     for (let [kind, handle] of targets.owned) gl['delete' + kind](handle)
     targets = null
   }
   function createTargets(w, h, samples) {
-    if (targets && targets.w === w && targets.h === h && samples === targets.samples) return
+    const tracing = mode === 6
+    if (
+      targets &&
+      targets.tracing === tracing &&
+      targets.w === w &&
+      targets.h === h &&
+      samples === targets.samples
+    )
+      return
     dropTargets()
     let owned = []
     function make(k) {
@@ -291,9 +355,11 @@ void main(){
       const f = make('Framebuffer')
       gl.bindFramebuffer(gl.FRAMEBUFFER, f)
       let obj = { f, w, h }
-      for (let i = 0; i < 1 + depth; i++) {
-        let attach = i ? gl.DEPTH_ATTACHMENT : gl.COLOR_ATTACHMENT0,
-          fmt = i ? gl.DEPTH_COMPONENT24 : gl.RGBA8
+      const multi = depth && tracing
+      for (let i = 0; i < 1 + depth + multi; i++) {
+        let attach =
+            i === 2 ? gl.COLOR_ATTACHMENT1 : i === 1 ? gl.DEPTH_ATTACHMENT : gl.COLOR_ATTACHMENT0,
+          fmt = i === 1 ? gl.DEPTH_COMPONENT24 : gl.RGBA8
         if (ms) {
           const rb = make('Renderbuffer')
           gl.bindRenderbuffer(gl.RENDERBUFFER, rb)
@@ -305,9 +371,10 @@ void main(){
           gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, w, h)
           texSetup(gl.TEXTURE_2D, i ? gl.NEAREST : gl.LINEAR)
           gl.framebufferTexture2D(gl.FRAMEBUFFER, attach, gl.TEXTURE_2D, t, 0)
-          obj[i ? 'depth' : 'image'] = t
+          obj[i === 2 ? 'material' : i === 1 ? 'depth' : 'image'] = t
         }
       }
+      if (multi) gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1])
       if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
         throw Error('Framebuffer incomplete')
       return obj
@@ -318,6 +385,9 @@ void main(){
       h,
       samples,
       owned,
+      tracing,
+      ray: tracing ? fb(w / 2, h / 2) : null,
+      history: tracing ? [fb(w, h), fb(w, h)] : null,
       main: fb(w, h, true),
       aa: samples ? fb(w, h, true, samples) : null,
       down: fb(w / 4, h / 4),
@@ -327,6 +397,7 @@ void main(){
   }
   function startStudio() {
     createTargets(canvas.width, canvas.height, $('#ms').checked ? MS : 0)
+    if (mode === 6) jitter = [offsets[phase][0] / canvas.width, offsets[phase][1] / canvas.height]
     gl.bindFramebuffer(gl.FRAMEBUFFER, (targets.aa || targets.main).f)
   }
   // Resolve single-scattering near practical lights in view space.
@@ -348,7 +419,7 @@ void main(){
     for (const [d, x, y, z] of lights.slice(0, 10))
       lightset.push(x, y, z, Math.max(0, 1 - d / Math.min(182, lights[10][0])))
     gl.uniform4fv(pass.lamps, lightset)
-    if (mode === 5) {
+    if (mode >= 5 && pass.rings) {
       let all = []
       for (let k = f - 3; k <= f + 4; k++)
         for (let j = 0; j < 18; j++)
@@ -371,11 +442,23 @@ void main(){
     gl.uniform3f(pass.up, side[2], sky[2], fwd[2])
   }
   function finishStudio() {
-    const { w, h, main, aa, down, blur } = targets
+    const { w, h, main, aa, down, blur, tracing, ray, history } = targets
     if (aa) {
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, main.f)
+      if (tracing) gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.NONE])
       gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT, gl.NEAREST)
-      gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT])
+      if (tracing) {
+        gl.readBuffer(gl.COLOR_ATTACHMENT1)
+        gl.drawBuffers([gl.NONE, gl.COLOR_ATTACHMENT1])
+        gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST)
+        gl.readBuffer(gl.COLOR_ATTACHMENT0)
+        gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1])
+        gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [
+          gl.COLOR_ATTACHMENT0,
+          gl.COLOR_ATTACHMENT1,
+          gl.DEPTH_ATTACHMENT,
+        ])
+      } else gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT])
     }
     const bind = (k, t) => {
       gl.activeTexture(gl.TEXTURE0 + k)
@@ -385,13 +468,47 @@ void main(){
     gl.disable(gl.DEPTH_TEST)
     bind(4, main.image)
     bind(5, main.depth)
-    for (let [i, dest] of [down, blur, { f: null, w, h }].entries()) {
-      const pass = film[i]
+    const current = tracing
+      ? { axes: [...side, ...sky, ...fwd], pos: [...pos], lens: [sx, sy, ...jitter] }
+      : null
+    if (tracing) {
+      const pass = extreme.trace
+      gl.bindFramebuffer(gl.FRAMEBUFFER, ray.f)
+      gl.viewport(0, 0, ray.w, ray.h)
+      gl.useProgram(pass.pg)
+      gl.uniformMatrix3fv(pass.axes, false, current.axes)
+      gl.uniform3fv(pass.eye, pos)
+      gl.uniform2fv(pass.jitter, jitter)
+      gl.uniform1f(pass.phase, (phase * 0.618034) % 1)
+      gl.uniform2f(pass.px, 1 / w, 1 / h)
+      gl.uniform1f(pass.lens, w * sx * 0.5)
+      practicals(pass)
+      bind(1, main.material)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      calls++
+      tri++
+      bind(0, ray.image)
+      bind(9, history[1].image)
+    }
+    const output = tracing ? history[0] : { f: null, w, h }
+    for (let [i, dest] of [down, blur, output].entries()) {
+      const pass = i === 2 && tracing ? extreme.resolve : film[i]
       gl.bindFramebuffer(gl.FRAMEBUFFER, dest.f)
       gl.viewport(0, 0, dest.w, dest.h)
       gl.useProgram(pass.pg)
-      gl.uniform1i(pass.ultra, mode === 5)
+      gl.uniform1i(pass.ultra, mode >= 5)
       if (i === 0) practicals(pass)
+      if (i === 2 && tracing) {
+        gl.uniformMatrix3fv(pass.axes, false, current.axes)
+        gl.uniform2f(pass.angle, sx, sy)
+        gl.uniform2fv(pass.jitter, jitter)
+        gl.uniform1i(pass.reuse, !!previous)
+        if (previous) {
+          gl.uniformMatrix3fv(pass.previousAxes, false, previous.axes)
+          gl.uniform3fv(pass.shift, add(pos, previous.pos, -1))
+          gl.uniform4fv(pass.previousLens, previous.lens)
+        }
+      }
       gl.uniform2f(pass.px, (i === 1 ? 4 : 1) / w, (i === 1 ? 4 : 1) / h)
       gl.uniform1f(pass.lens, w * sx * 0.5)
       gl.uniform1i(pass.ms, !!aa)
@@ -399,6 +516,14 @@ void main(){
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       calls++
       tri++
+    }
+    if (tracing) {
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null)
+      gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      history.reverse()
+      previous = current
+      phase = (phase + 1) % offsets.length
     }
     gl.activeTexture(gl.TEXTURE0)
     gl.enable(gl.DEPTH_TEST)
@@ -984,6 +1109,7 @@ void main(){
     }
     return a
   }
+  const presetNames = ['High', 'Balanced', 'Low', 'Performance', 'Cinematic', 'Ultra', 'Extreme']
   const $ = (s) => document.querySelector(s)
   const raw = !!payload.meta.raw,
     opt = new URLSearchParams(location.search),
@@ -1015,22 +1141,23 @@ void main(){
       a[2],
     ]
   const wait = () => new Promise((resolve) => requestAnimationFrame(resolve))
-  function program(quick, fast = false, plain = false, studio = false) {
+  function program(quick, fast = false, plain = false, studio = false, material = null) {
     let pg = gl.createProgram()
     for (let [type, src] of [
       [
         gl.VERTEX_SHADER,
         studio
-          ? VERT.replace(
-              'world=vec3(r*p.xy/1300.,p.z/1300.+rot.z);',
-              `
+          ? (material ? VERT.replace('300 es', '300 es\n#define EXTREME') : VERT)
+              .replace(
+                'world=vec3(r*p.xy/1300.,p.z/1300.+rot.z);',
+                `
  vec3 rawP=p.xyz/1300.;
  // Offset the concrete infill inside the flared balustrade, away from its visible face.
  if((p.w==3.||p.w==4.)&&rawP.x>7.4&&rawP.x<17.47&&abs(rawP.y)>1.674&&abs(rawP.y)<3.41&&rawP.z>=-.485&&rawP.z<.003){
   rawP.y-=sign(rawP.y)*.014;
  }
  world=vec3(r*rawP.xy,rawP.z+rot.z);`,
-            )
+              )
               .replace('out vec2 tc;', 'out vec3 local;out vec2 tc;')
               .replace('vec3 v=world-eye;', 'local=p.xyz/1300.;vec3 v=world-eye;')
               .replace('z*1.00083368-.1000417', 'z*1.0021678-.26')
@@ -1041,9 +1168,11 @@ void main(){
       [
         gl.FRAGMENT_SHADER,
         studio
-          ? studio === 2
-            ? ULTRA
-            : STUDIO
+          ? material
+            ? ULTRA.replace('300 es', '300 es\n#define EXTREME').replace('// EXTREME_MATERIAL', material)
+            : studio === 2
+              ? ULTRA
+              : STUDIO
           : fast
             ? plain === 2
               ? '#version 300 es\nprecision highp float;in vec3 rgb;out vec4 result;void main(){result=vec4(rgb,1.);}'
@@ -1065,7 +1194,7 @@ void main(){
     gl.linkProgram(pg)
     if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(pg))
     const p = { pg }
-    for (let k of ['rot', 'eye', 'side', 'sky', 'fwd', 'zoom', 'amber', 'gallery'])
+    for (let k of ['rot', 'eye', 'side', 'sky', 'fwd', 'zoom', 'amber', 'gallery', 'jitter'])
       p[k] = gl.getUniformLocation(pg, k)
     return p
   }
@@ -1077,7 +1206,8 @@ void main(){
     return b
   }
   let pos, yaw, pitch, side, fwd, sky, sx, sy, calls, tri, progs, readyMs
-  function reset(i = mark) {
+  function reset(i = mark, cut = true) {
+    if (cut) invalidateHistory()
     mark = i
     pos = cams[i].slice(0, 3)
     yaw = 0
@@ -1115,6 +1245,7 @@ void main(){
       : 'min(50vw, 100vh)'
   }
   function setup(s, q, width) {
+    if (q === 6 && !extreme) throw Error('Open ?extreme or select Extreme first')
     mode = q
     $('#quality').selectedIndex = mode
     reset(s)
@@ -1125,7 +1256,7 @@ void main(){
     const cine = mode >= 4
     if (cine) startStudio()
     else if (targets) dropTargets()
-    let p = progs[mode === 5 ? 6 : cine ? 5 : mode === 3 ? 3 : mode === 2 ? 2 : 0]
+    let p = progs[mode === 6 ? 7 : mode === 5 ? 6 : cine ? 5 : mode === 3 ? 3 : mode === 2 ? 2 : 0]
     gl.useProgram(p.pg)
     gl.texParameteri(
       gl.TEXTURE_2D_ARRAY,
@@ -1137,6 +1268,10 @@ void main(){
       else gl.clearColor(0.25, 0.297, 0.322, 1)
     } else gl.clearColor(0.077, 0.098, 0.114, 1)
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+    if (mode === 6) {
+      gl.clearBufferfv(gl.COLOR, 1, new Float32Array(4))
+      gl.uniform2fv(p.jitter, jitter)
+    }
     gl.uniform3fv(p.eye, pos)
     gl.uniform3fv(p.side, side)
     gl.uniform3fv(p.sky, sky)
@@ -1151,7 +1286,7 @@ void main(){
         s = Math.sin(ang),
         dz = level * 4.94
       let lod = sets[idx].lod[detail]
-      if (mode === 5) gl.uniform1i(p.gallery, idx === 1 || idx === 2)
+      if (mode >= 5) gl.uniform1i(p.gallery, idx === 1 || idx === 2)
       if (mode === 3) {
         let need = detail === 5 || idx >= 3 ? progs[4] : progs[3]
         if (p !== need) {
@@ -1204,7 +1339,7 @@ void main(){
       for (let i = 0; i < 3; i++) for (let [level, angle] of ins[i]) submit(i, level, angle, 0)
     } else {
       let origin = Math.floor((pos[2] + 0.08) / 4.94),
-        limit = (Math.abs(fwd[2]) > 0.67 ? [28, 18, 9, 7, 29, 29] : [9, 6, 3, 2, 10, 12])[mode]
+        limit = (Math.abs(fwd[2]) > 0.67 ? [28, 18, 9, 7, 29, 29, 29] : [9, 6, 3, 2, 10, 12, 12])[mode]
       let focus = origin
       if (fwd[2] < -0.28) focus--
       for (let d = 0; d <= limit; d++)
@@ -1251,12 +1386,12 @@ void main(){
                       : d <= 4
                         ? 2
                         : 3
-            if (mode === 5) {
+            if (mode >= 5) {
               if (d <= 1 && facing && Math.abs(fwd[2]) < 0.8) q = 6
               if (Math.abs(fwd[2]) > 0.67 && d >= 3 && d <= 10) q = d < 5 ? 1 : 2
             }
             submit(0, k, a, q)
-            if (mode === 5 && d <= 2 && facing) submit(12, k, a, 0)
+            if (mode >= 5 && d <= 2 && facing) submit(12, k, a, 0)
           }
           let l =
             mode === 3
@@ -1276,11 +1411,11 @@ void main(){
                       ? 2
                       : 3
                   : 3
-          if (mode === 5) {
+          if (mode >= 5) {
             l = d === 0 ? 6 : d === 1 ? 0 : d <= 2 ? 1 : d <= 4 ? 2 : 3
             if (Math.abs(fwd[2]) > 0.67) l = d === 0 ? 6 : d < 3 ? 0 : d < 6 ? 1 : d < 14 ? 2 : 3
           }
-          submit((Math.abs(k) % 2) + 1, k, k === 1 && mode !== 5 ? 0 : ang, l)
+          submit((Math.abs(k) % 2) + 1, k, k === 1 && mode < 5 ? 0 : ang, l)
         }
     }
     for (let i = 3; i < 12; i++)
@@ -1293,9 +1428,9 @@ void main(){
     gl.readPixels(canvas.width >> 1, canvas.height >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sample)
     if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw Error('WebGL rendering failed')
   }
-  function picture(i, q, w) {
+  function picture(i, q, w, frames = 1) {
     setup(i, q, w)
-    draw()
+    for (let f = 0; f < frames; f++) draw()
     sync()
     return { url: canvas.toDataURL('image/png'), tri, calls }
   }
@@ -1317,8 +1452,8 @@ void main(){
     last = 0,
     abortTest = false
   async function measure(view, q, width, n, per = true) {
-    busy = true
     setup(view, q, width)
+    busy = true
     let t = [],
       cpu = [],
       tris = 0,
@@ -1326,7 +1461,7 @@ void main(){
     for (let i = -3; i < n; i++) {
       await wait()
       let a = (i * Math.PI * 2) / n
-      reset(view)
+      reset(view, false)
       yaw = 0.13 * Math.sin(a)
       pitch = 0.052 * Math.cos(a)
       basis()
@@ -1344,7 +1479,7 @@ void main(){
       }
     }
     let ans = {
-      preset: raw ? 'Original' : ['High', 'Balanced', 'Low', 'Performance', 'Cinematic', 'Ultra'][q],
+      preset: raw ? 'Original' : presetNames[q],
       shot: view,
       width,
       height: canvas.height,
@@ -1462,6 +1597,18 @@ void main(){
     gl.generateMipmap(gl.TEXTURE_2D_ARRAY)
     await studioMaps()
     await ultraMaps()
+    let loadError = ''
+    if (opt.has('extreme') && !raw) {
+      $('#message').textContent = 'Loading Extreme lighting and relief…'
+      try {
+        await loadExtreme()
+        $('#quality').selectedIndex = mode = 6
+        $('#res').value = software ? 640 : matchMedia('(pointer:coarse)').matches ? 1600 : 1920
+      } catch (error) {
+        if (qa) throw error
+        loadError = 'Extreme could not start. ' + error.message
+      }
+    }
     gl.enable(gl.DEPTH_TEST)
     gl.depthFunc(gl.LEQUAL)
     resize(qa ? 640 : $('#res').value)
@@ -1476,7 +1623,9 @@ void main(){
       measure,
       renderer,
       readyMs,
-      texBytes,
+      get texBytes() {
+        return texBytes
+      },
       vbo,
       version: gl.getParameter(gl.VERSION),
       raw,
@@ -1484,6 +1633,7 @@ void main(){
     if (qa) return
     $('main').hidden = false
     if (software) stat.textContent = 'Software graphics detected'
+    if (loadError) stat.textContent = loadError
     for (const e of document.querySelectorAll('select,#native,#ms'))
       e.addEventListener('change', () => {
         stat.textContent = ''
@@ -1503,10 +1653,37 @@ void main(){
       resize($('#res').value)
       dirty = true
     }
-    function setMode() {
+    let compareExtreme = mode === 6
+    async function setMode() {
+      if ($('#quality').selectedIndex === 6 && !extreme) {
+        busy = true
+        const controls = [...document.querySelectorAll('main button,main input,select')].filter(
+          (c) => !c.disabled,
+        )
+        controls.forEach((c) => (c.disabled = true))
+        stat.textContent = 'Loading Extreme lighting and relief…'
+        try {
+          await loadExtreme()
+          stat.textContent = ''
+        } catch (error) {
+          $('#quality').selectedIndex = mode
+          stat.textContent = 'Extreme could not start. ' + error.message
+        } finally {
+          controls.forEach((c) => (c.disabled = false))
+          busy = false
+        }
+      }
       mode = $('#quality').selectedIndex
+      if (mode === 6) compareExtreme = true
+      if (mode < 5) compareExtreme = false
+      invalidateHistory()
       dirty = true
-      $('#compare').textContent = mode === 5 ? 'Cinematic · B' : 'Ultra · B'
+      $('header span').textContent = mode === 6 ? 'EXTREME' : 'ULTRA'
+      document.title = mode === 6 ? 'Deepwell Extreme · WebGL2' : 'Deepwell Ultra · WebGL2'
+      $('#compareHelp').textContent =
+        'B compares Ultra and ' + (compareExtreme ? 'Extreme' : 'Cinematic') + ' from the same position.'
+      $('#compare').textContent =
+        mode === 5 ? (compareExtreme ? 'Extreme · B' : 'Cinematic · B') : 'Ultra · B'
       $('#ms').disabled = mode < 4 || !MS
       $('#ms').parentElement.style.opacity = mode >= 4 ? '1' : '.48'
     }
@@ -1514,7 +1691,7 @@ void main(){
     $('#quality').onchange = setMode
     function compare() {
       if (busy) return
-      $('#quality').selectedIndex = mode === 5 ? 4 : 5
+      $('#quality').selectedIndex = mode === 5 ? (compareExtreme ? 6 : 4) : 5
       setMode()
       stat.textContent = ''
     }
@@ -1542,7 +1719,6 @@ void main(){
         dirty = true
       }
     }
-    const presetNames = ['High', 'Balanced', 'Low', 'Performance', 'Cinematic', 'Ultra']
     let names = ['East 42', 'Gallery', 'Shaft']
     async function profile(target = 0, all = false) {
       if (busy) return
@@ -1576,8 +1752,8 @@ void main(){
           r.width +
           ' × ' +
           r.height +
-          (['Cinematic', 'Ultra'].includes(r.preset)
-            ? ' · ' + (r.samples ? r.samples + '× MSAA' : 'FXAA')
+          (['Cinematic', 'Ultra', 'Extreme'].includes(r.preset)
+            ? ' · ' + (r.samples ? r.samples + '× MSAA' : r.preset === 'Extreme' ? 'TAA' : 'FXAA')
             : '')
         )
       }
@@ -1589,6 +1765,14 @@ void main(){
               [3, 480],
             ]
           : [
+              ...(initial[0] === 6
+                ? [
+                    [6, 2560],
+                    [6, 1920],
+                    [6, 1600],
+                    [6, 1280],
+                  ]
+                : []),
               [5, 3024],
               [5, 2560],
               [5, 1920],
@@ -1755,8 +1939,9 @@ void main(){
         }
         dirty = true
       }
-      if (dirty) {
+      if (dirty || settle > 0) {
         draw()
+        settle = dirty ? (mode === 6 && !software ? 5 : 0) : Math.max(0, settle - 1)
         dirty = false
       }
     }
@@ -1764,8 +1949,8 @@ void main(){
   }
 
   window.benchLive = async (view, q, width, n) => {
-    busy = true
     setup(view, q, width)
+    busy = true
     let t = [],
       cpu = [],
       tris = 0,
@@ -1796,7 +1981,7 @@ void main(){
       function frame(i) {
         if (abortTest) throw Error('Benchmark stopped')
         let a = (i * Math.PI * 2) / n
-        reset(view)
+        reset(view, false)
         yaw = 0.13 * Math.sin(a)
         pitch = 0.052 * Math.cos(a)
         basis()
@@ -1831,7 +2016,7 @@ void main(){
         prev = now
       }
       let ans = {
-        preset: raw ? 'Original' : ['High', 'Balanced', 'Low', 'Performance', 'Cinematic', 'Ultra'][q],
+        preset: raw ? 'Original' : presetNames[q],
         shot: view,
         width,
         height: canvas.height,
