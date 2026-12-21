@@ -57,16 +57,18 @@ async function check(phone) {
     url.search = '?walk&shot=3&fly&benchmark&rev=' + Date.now()
     // Hold the architecture request only in the test so a fast cache hit
     // cannot skip the title check. No timing controls ship in the viewer.
+    let meshRequests = 0
     let release
     const gate = new Promise((resolve) => {
       release = resolve
     })
     await page.route('**/assets/compact-*.bin', async (route) => {
+      meshRequests++
       await gate
       await route.continue()
     })
     try {
-      await page.goto(url.href)
+      await page.goto(url.href, { waitUntil: 'domcontentloaded' })
       assert.ok(await page.locator('#loading .logo').isVisible())
       const meter = page.getByRole('progressbar', { name: 'Loading Silo' })
       assert.ok(await meter.isVisible())
@@ -96,6 +98,7 @@ async function check(phone) {
     )
     assert.deepEqual(errors, [])
     assert.equal(await page.locator('#retry').isVisible(), false)
+    assert.equal(meshRequests, 1, 'Expected a single mesh request')
     const values = await page.evaluate(() => window.loadingValues)
     assert.ok(values.some((v) => v > 0 && v < 100))
     assert.ok(values.every((v, i) => !i || v > values[i - 1]))
@@ -132,7 +135,7 @@ async function check(phone) {
     if (phone) await page.touchscreen.tap(520, 235)
     else await page.keyboard.press('Escape')
     assert.equal(await menu.isVisible(), false)
-    assert.equal(await page.evaluate(() => document.pointerLockElement === null), true)
+    assert.equal(await page.evaluate(() => Boolean(document.pointerLockElement)), false)
     const sizes = {}
     for (const q of ['Medium', 'Low']) {
       await choose(q)

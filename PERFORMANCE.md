@@ -1,4 +1,24 @@
-# Deepwell validation archive
+# Silo performance
+
+## Silo cold loads
+
+Measured the production build at `a4960b7` and the optimized build with `npm run test:startup`. Two fresh page contexts per profile, HTTP cache disabled, 20 Mbps shared downstream and 90 ms simulated latency. The clock runs from navigation start through the first successful draw and WebGL error check. The PNG capture and title fade happen after that timestamp. Request counts and compressed response bodies exclude the HTML document. The loopback server mimics the file types GitHub Pages served with gzip when tested. An actual CDN, device, connection and shader cache can change these results.
+
+| Best profile | Before, seconds | After, seconds | Mean reduction | Download before → after |
+| --- | --- | --- | ---: | --- |
+| iPhone profile with ASTC | 37.07, 33.85 | 23.14, 23.07 | 34.9% | 44.83 → 36.35 MB |
+| Desktop | 27.91, 27.84 | 20.73, 20.60 | 25.9% | 35.09 → 33.44 MB |
+| iPhone profile with WebP | 23.37, 22.03 | 17.03, 14.98 | 29.5% | 23.97 → 22.32 MB |
+
+Playwright drove Chromium 156.0.8078.79 on Linux with ANGLE and Mesa software graphics. The AMD EPYC 9V74 host had a four-core quota and 16 GiB RAM. The iPhone user agent selected the 1280 × 640 mobile path. The desktop timing used the existing software cap of 960 × 480. No physical iPhone or Apple GPU was available.
+
+All three profiles went from 41 to 23 resource requests. Vite now packages the 18 smaller WebPs for each device into a single file. The client separates these into the same WebP images before decode. It also reverses a lossless byte rearrangement and gzip compression on the ASTC layers, lighting volume and color lookup table. The render settings, shader sources and visual inputs are unchanged.
+
+One mesh request starts before WebGL initialization. A separate HTML preload led to a duplicate transfer in WebKit, so the application uses that single request for both progress and data. The renderer starts shader compilation alongside transfers and uses parallel shader completion checks when supported. Large material downloads follow upload order with two queued on phones and five on desktop. The lighting files start as the mesh becomes available. Starting them all earlier slowed the mesh request in an intermediate test. Phone texture uploads still proceed one at a time.
+
+The optimized first-frame PNGs matched the corresponding baseline bytes on both runs for all three profiles. `tests/delivery.mjs` also verifies the decoded transfer packs independently of the image comparison. A separate full desktop image check overrode the software resolution cap. The 1920 × 960 opening frame matched the previous build byte for byte. The first three successive temporal frames on the phone path were also identical when compared by frame number. Use the [reproduction instructions](README.md#loading-speed) for future changes.
+
+## Deepwell validation archive
 
 These measurements predate the walking-only release. The benchmark controls and experimental routes have been retired. See the [current test instructions](README.md#run-locally).
 

@@ -127,3 +127,9 @@ Inspected Chromium desktop and WebKit phone-profile captures of the title, East 
 Added a percentage and thin progress bar beneath SILO. The build records the sizes of the available scene files. The browser counts only the files selected for the current device, with one shared weight per ASTC or WebP texture. A glint keeps moving between updates unless reduced motion is enabled. The last two points wait for the first successful draw. No timer holds back the walk.
 
 Inspected a throttled WebKit phone profile during a 53-second load and verified the progress advanced through the first frame. Chromium desktop and mobile profiles passed progress, reduced motion and input checks. A simulated HTTP 503 replaced the bar with the retry prompt. These checks used software graphics and emulated phone profiles.
+
+## Cold-load optimization
+
+Compared three startup schedules against the published loading-meter build. Kept the staggered schedule with an early mesh request, parallel shader preparation, a small WebP pack per device, bounded texture requests and lighting transfers during mesh preparation. The new build restores the original texture and lighting bytes before upload. No art, material sampling, geometry, quality presets or navigation settings changed.
+
+Two cold runs per profile on a shared 20 Mbps simulated link reduced mean start time by 34.9% on the ASTC phone profile, 25.9% on desktop and 29.5% on the phone WebP path. First-frame PNGs matched the previous release in all three profiles. See [measurements and limitations](PERFORMANCE.md#silo-cold-loads). A physical iPhone and a hardware GPU still need independent timing.

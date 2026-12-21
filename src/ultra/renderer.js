@@ -1,3 +1,4 @@
+import { compile, uploadLighting } from './extreme/index.js'
 import { appleMobile, materialArray } from './mobile.js'
 import { sectionBaker, partition, visibility } from './cinematic/sections.js'
 import { section, sectionGLSL } from './cinematic/section.js'
@@ -17,9 +18,8 @@ export function start(payload) {
   const { gl } = payload
   const canvas = gl.canvas
   const apple = appleMobile(navigator)
-  async function bitmap(source) {
-    const bytes = typeof source === 'function' ? await source() : source
-    return createImageBitmap(new Blob([bytes], { type: 'image/webp' }), { colorSpaceConversion: 'none' })
+  function bitmap(blob) {
+    return createImageBitmap(blob, { colorSpaceConversion: 'none' })
   }
   // Post-processing and render targets
   let extreme = null,
@@ -93,11 +93,8 @@ export function start(payload) {
     if (section !== 20) throw Error('Incomplete gallery mesh')
   }
   async function loadExtreme() {
-    const { prepare } = await import('./extreme/index.js')
-    // All post-processing uses the 240 m frustum of the Cinematic+ walk.
-    const post = (code) => pass(code.replaceAll('1.0010839', '1.00054167'))
     const { lighting } = payload
-    const prepared = await prepare(gl, program, post, HEADER, STOCK, mobile, lighting)
+    await uploadLighting(gl, mobile, lighting)
     payload.ready(7)
     const returns = await lighting.returns()
     const raw = await new Response(
@@ -113,7 +110,6 @@ export function start(payload) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
     map.close()
     gl.activeTexture(gl.TEXTURE0)
-    extreme = prepared
   }
   let film = null,
     targets = null,
@@ -311,21 +307,36 @@ void main(){
  float silver=fract((seed.x+seed.y)*seed.z);
  result=temporal(c+(silver-.5)*.024,z);
 }`
-  function pass(src) {
+  // Submit all five programs before waiting on the driver. Only ask for
+  // compile diagnostics on failure, as status queries can force a GPU sync.
+  const parallel = gl.getExtension('KHR_parallel_shader_compile')
+  async function link(vertex, fragment) {
     const pg = gl.createProgram()
-    for (const [type, code] of [
-      [gl.VERTEX_SHADER, QUAD],
-      [gl.FRAGMENT_SHADER, src],
-    ]) {
-      let sh = gl.createShader(type)
-      gl.shaderSource(sh, code)
-      gl.compileShader(sh)
-      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(sh))
-      gl.attachShader(pg, sh)
-      gl.deleteShader(sh)
-    }
+    const stages = [
+      [gl.VERTEX_SHADER, vertex],
+      [gl.FRAGMENT_SHADER, fragment],
+    ].map(([type, code]) => {
+      const shader = gl.createShader(type)
+      gl.shaderSource(shader, code)
+      gl.compileShader(shader)
+      gl.attachShader(pg, shader)
+      gl.deleteShader(shader)
+      return shader
+    })
     gl.linkProgram(pg)
-    if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(pg))
+    if (parallel) {
+      while (!gl.getProgramParameter(pg, parallel.COMPLETION_STATUS_KHR)) {
+        if (gl.isContextLost()) throw Error('Graphics interrupted')
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      }
+    }
+    if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) {
+      throw Error([gl.getProgramInfoLog(pg), ...stages.map((sh) => gl.getShaderInfoLog(sh))].join('\n'))
+    }
+    return pg
+  }
+  async function pass(src) {
+    const pg = await link(QUAD, src)
     gl.useProgram(pg)
     let get = (k) => gl.getUniformLocation(pg, k)
     for (let [k, i] of [
@@ -376,7 +387,6 @@ void main(){
     const samples = (type) => gl.getInternalformatParameter(gl.RENDERBUFFER, type, gl.SAMPLES)
     const depth = samples(gl.DEPTH_COMPONENT24)
     MS = samples(gl.RGBA8).find((n) => n <= 4 && depth.includes(n)) || 0
-    film = [pass(FLARE), pass(SPREAD)]
   }
   function dropTargets() {
     invalidateHistory()
@@ -568,10 +578,12 @@ void main(){
   // Ultra textures and reflection probes
   async function ultraMaps() {
     const af = gl.getExtension('EXT_texture_filter_anisotropic')
+    const { materials } = payload
     let astc = payload.astc
     async function array(index, name, w, h, aniso = 1) {
       const t = gl.TEXTURE_2D_ARRAY,
-        images = payload[name],
+        probes = name === 'reflection',
+        count = probes ? payload.reflection.length : 4,
         mip = 1 + Math.floor(Math.log2(Math.max(w, h)))
       gl.activeTexture(gl.TEXTURE0 + index)
       function configure() {
@@ -584,27 +596,26 @@ void main(){
             Math.min(16, gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)),
           )
       }
-      if (astc && name !== 'reflection') {
-        const prefix = name === 'ultra' ? 'ultra' : 'normal'
+      if (astc && !probes) {
+        const offset = name === 'ultra' ? 0 : 4
         try {
-          await materialArray(gl, astc, (i) => payload.compressed(prefix, i), w, configure)
-          payload[name] = []
+          await materialArray(gl, astc, (i) => materials.compressed(offset + i), w, configure)
           return
         } catch (error) {
           if (gl.isContextLost()) throw error
           console.warn('Using compact WebP materials', error)
           astc = null
+          materials.fallback(offset)
         }
       }
       gl.bindTexture(t, gl.createTexture())
-      gl.texStorage3D(t, mip, gl.RGBA8, w, h, images.length)
+      gl.texStorage3D(t, mip, gl.RGBA8, w, h, count)
       configure()
-      for (let i = 0; i < images.length; i++) {
-        const image = await bitmap(images[i])
+      for (let i = 0; i < count; i++) {
+        const image = await bitmap(probes ? payload.reflection[i] : await materials.webp())
         if (image.width !== w || image.height !== h) throw Error('Invalid ' + name + ' size')
         gl.texSubImage3D(t, 0, 0, 0, i, w, h, 1, gl.RGBA, gl.UNSIGNED_BYTE, image)
         image.close()
-        images[i] = ''
       }
       gl.generateMipmap(t)
     }
@@ -612,6 +623,7 @@ void main(){
     await array(9, 'ultra', size, size, 4)
     await array(10, 'nrm', size / 2, size / 2, 4)
     await array(11, 'reflection', 640, 320)
+    payload.reflection = []
     const tower = await bitmap(payload.tower)
     gl.activeTexture(gl.TEXTURE13)
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
@@ -868,25 +880,12 @@ void main(){
  } else {
    ${deform}
  }`
-  function program(material) {
+  async function program(material) {
     const vertex = VERT.replace('// SECTION_DEFORMATION', cachedPosition)
     const fragment = ULTRA.replace('// EXTREME_MATERIAL', material + '\n' + AGE)
       .replace('// CINEMATIC_FIXTURES', FIXTURES)
       .replace('// CINEMATIC_TRANSPORT', TRANSPORT)
-    const pg = gl.createProgram()
-    for (const [type, src] of [
-      [gl.VERTEX_SHADER, vertex],
-      [gl.FRAGMENT_SHADER, fragment],
-    ]) {
-      let sh = gl.createShader(type)
-      gl.shaderSource(sh, src)
-      gl.compileShader(sh)
-      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(sh))
-      gl.attachShader(pg, sh)
-      gl.deleteShader(sh)
-    }
-    gl.linkProgram(pg)
-    if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(pg))
+    const pg = await link(vertex, fragment)
     const p = { pg }
     for (let k of [
       'rot',
@@ -1131,6 +1130,18 @@ void main(){
     finishStudio()
   }
   async function run() {
+    // Compile the same programs while the mesh and material requests run.
+    // All post-processing uses the 240 m frustum of the Cinematic+ walk.
+    const post = (code) => pass(code.replaceAll('1.0010839', '1.00054167'))
+    const [base, surface, effects] = await Promise.all([
+      payload.base(),
+      compile(gl, program, post, HEADER, STOCK),
+      Promise.all([pass(FLARE), pass(SPREAD)]),
+    ])
+    Object.assign(payload, base)
+    extreme = surface
+    film = effects
+    postProcessing()
     let tx = gl.createTexture()
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, tx)
     const scanSize = mobile ? 512 : 1024
@@ -1157,12 +1168,12 @@ void main(){
         image.close()
       }
     }
-    let loaded
-    if (mobile) {
-      for (const [id, src] of payload.images.entries()) await uploadScan(src, id)
-    } else loaded = Promise.all(payload.images.map(uploadScan))
-    await MeshoptDecoder.ready
-    let file = payload.file
+    async function uploadScans() {
+      if (mobile) {
+        for (const [id, src] of payload.images.entries()) await uploadScan(src, id)
+      } else await Promise.all(payload.images.map(uploadScan))
+    }
+    let [file] = await Promise.all([payload.file(), MeshoptDecoder.ready, uploadScans()])
     function decode([off, len], n, stride, type) {
       let dst = new Uint8Array(n * stride)
       MeshoptDecoder.decodeGltfBuffer(dst, n, stride, file.subarray(off, off + len), type)
@@ -1226,11 +1237,9 @@ void main(){
     baker?.dispose()
     fan?.dispose()
     sets.push({ lod: [fittings()] })
-    await loaded
-    file = payload.file = ''
+    file = null
     payload.images = []
     gl.generateMipmap(gl.TEXTURE_2D_ARRAY)
-    postProcessing()
     payload.ready(3)
     await ultraMaps()
     payload.ready(5)

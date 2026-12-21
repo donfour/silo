@@ -1,12 +1,14 @@
 import { globSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineConfig } from 'vite'
+import { packageAssets } from './scripts/assets/delivery.mjs'
 
 // Weight the files selected for this device without HEAD requests or a
 // dependency on Content-Length (which can be absent or compressed).
 const root = resolve('src/ultra')
+packageAssets(root)
 const sizes = Object.fromEntries(
-  globSync('*/**/*.{bin,rgb,webp,ktx}', { cwd: root }).map((file) => [
+  globSync('*/**/*.{bin,rgb,webp,ktx,gz}', { cwd: root }).map((file) => [
     './' + file.replaceAll('\\', '/'),
     statSync(resolve(root, file)).size,
   ]),

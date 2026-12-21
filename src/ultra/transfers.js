@@ -55,3 +55,31 @@ export function transfers(urls, sizes, report) {
   }
   return { asset, ready }
 }
+
+// Start a transfer now, consume it once its upload slot is ready. Attach an
+// error handler immediately, even if an earlier layer has not finished yet.
+export function ahead(read) {
+  let pending = read()
+  pending.catch(() => {})
+  return () => {
+    const result = pending
+    pending = null
+    return result
+  }
+}
+
+// Slide a bounded window over the material layers in upload order. Advancing
+// on consumption (not on request completion) bounds memory on fast networks.
+export function prefetch(readers, depth) {
+  let next = 0
+  const queue = []
+  function fill() {
+    while (queue.length < depth && next < readers.length) queue.push(ahead(readers[next++]))
+  }
+  fill()
+  return async () => {
+    const value = await queue.shift()()
+    fill()
+    return value
+  }
+}

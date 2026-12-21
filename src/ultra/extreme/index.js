@@ -1,14 +1,7 @@
+import { unpackField } from '../delivery.js'
 import material from './material.glsl?raw'
 import rays from './rays.frag?raw'
 import combine from './combine.glsl?raw'
-
-async function decodeField(source) {
-  const blob = await source()
-  const stream = blob.stream().pipeThrough(new DecompressionStream('gzip'))
-  const data = new Uint8Array(await new Response(stream).arrayBuffer())
-  if (data.length !== 216 * 216 * 72 * 4) throw Error('Incomplete radiance volume')
-  return data
-}
 
 async function decodeRelief(mobile, source) {
   if (mobile) {
@@ -25,12 +18,12 @@ async function decodeRelief(mobile, source) {
   )
 }
 
-export async function prepare(gl, program, pass, header, stock, mobile, lighting) {
-  const [data, heights] = await Promise.all([
-    decodeField(lighting.field),
-    decodeRelief(mobile, lighting.relief),
+export async function compile(gl, program, pass, header, stock) {
+  const [surface, trace, resolve] = await Promise.all([
+    program(material),
+    pass(header + rays),
+    pass(stock.replace('// EXTREME_COMBINE', combine)),
   ])
-  const surface = program(material)
   gl.useProgram(surface.pg)
   for (const [name, unit] of [
     ['largeMaps', 9],
@@ -41,8 +34,14 @@ export async function prepare(gl, program, pass, header, stock, mobile, lighting
     ['relief', 15],
   ])
     gl.uniform1i(gl.getUniformLocation(surface.pg, name), unit)
-  const trace = pass(header + rays)
-  const resolve = pass(stock.replace('// EXTREME_COMBINE', combine))
+  return { surface, trace, resolve }
+}
+
+export async function uploadLighting(gl, mobile, lighting) {
+  const [data, heights] = await Promise.all([
+    lighting.field().then(unpackField),
+    decodeRelief(mobile, lighting.relief),
+  ])
   const vol = gl.TEXTURE_3D,
     arr = gl.TEXTURE_2D_ARRAY
   gl.activeTexture(gl.TEXTURE14)
@@ -64,5 +63,4 @@ export async function prepare(gl, program, pass, header, stock, mobile, lighting
   gl.generateMipmap(arr)
   gl.activeTexture(gl.TEXTURE0)
   if (gl.getError() !== gl.NO_ERROR) throw Error('Could not allocate lighting textures')
-  return { surface, trace, resolve }
 }

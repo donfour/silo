@@ -40,6 +40,21 @@ BASE=http://127.0.0.1:4173/ npm run test:browser
 
 The Playwright checks exercise loading progress, reduced motion, desktop and touch input, quality switching and old bookmarks. Screenshots go to `.local/walk/`. Set `CHROMIUM` to use a system browser. The mobile check emulates a touch device. Testing on physical phones is still needed to validate hardware memory limits.
 
+## Loading speed
+
+Vite builds lossless transfer packs from the existing scene files in `src/ultra/`. The ignored `delivery/` directory contains generated files. Restart Vite after changing a source texture or light volume. Serve the `.gz` files as opaque binary files. The application decompresses these specific files with the browser's native gzip decoder.
+
+After `npm run build` and installing Playwright Chromium, run `npm run test:startup`. The test launches its own loopback server, disables the HTTP cache and saves the first rendered frame, resource timings and progress events. Defaults are 20 Mbps, 90 ms latency and one run each for desktop, a phone profile and the WebP fallback. Set `DEVICE` to `desktop`, `phone` or `fallback` to isolate a profile. Use `DEVICE=full` to exercise the full desktop resolution for image checks on a software renderer.
+
+To compare two builds on one machine, use separate output directories and the same browser and GPU. The second command checks every first frame against the corresponding PNG from the first run.
+
+```sh
+BUILD=path/to/older/dist OUT=.local/before REPEATS=2 npm run test:startup
+REFERENCE=.local/before OUT=.local/after REPEATS=2 npm run test:startup
+```
+
+See [cold-load results](PERFORMANCE.md#silo-cold-loads) for the measured times and test conditions.
+
 ## Opening titles
 
 The loading percentage estimates progress using the sizes of the scene files selected for your device. Downloads account for 90%, preparing the graphics for 8% and the first successful frame for the last 2%. The title fades into the staircase as soon as that frame is ready.

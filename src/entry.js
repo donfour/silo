@@ -1,5 +1,5 @@
 import { qualityMenu } from './quality-menu.js'
-import { load } from './ultra/load.js'
+import { beginLoad } from './ultra/load.js'
 import { controls } from './controls.js'
 import { mobileProfile } from './ultra/mobile.js'
 
@@ -54,6 +54,7 @@ function fail(reason) {
 }
 
 async function start() {
+  const load = beginLoad(progress)
   const gl = canvas.getContext('webgl2', {
     alpha: false,
     antialias: false,
@@ -65,7 +66,7 @@ async function start() {
     () => fail('Graphics interrupted. Retry on Low to use less memory.'),
     { once: true },
   )
-  const scene = await load(gl, progress)
+  const scene = await load(gl)
   if (stopped) return
   const mobile = mobileProfile(navigator)
   let dirty = true,

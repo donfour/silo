@@ -12,7 +12,8 @@
     "configure": "node scripts/configure.mjs",
     "licenses": "node scripts/assets/licenses.mjs",
     "titles": "node scripts/assets/titles.mjs",
-    "test": "node tests/mobile-textures.mjs && node tests/sections.mjs && node tests/cinematic.mjs && node tests/photo-walk.mjs && node tests/quality.mjs && node tests/transfers.mjs",
+    "test": "node tests/mobile-textures.mjs && node tests/sections.mjs && node tests/cinematic.mjs && node tests/photo-walk.mjs && node tests/quality.mjs && node tests/transfers.mjs && node tests/delivery.mjs",
+    "test:startup": "node tests/startup.mjs",
     "test:browser": "node tests/walk-browser.mjs"
   },
   "dependencies": {
