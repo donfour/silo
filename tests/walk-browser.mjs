@@ -202,33 +202,75 @@ async function check(phone) {
       } finally {
         await page.keyboard.up('w')
       }
+      // CDP can send virtual mouse positions beyond the viewport. With
+      // pointer lock the camera must keep rotating on consecutive deltas.
+      for (const x of [1500, 2600, 3600]) {
+        const before = await page.evaluate(() => window.pose.fwd)
+        await page.mouse.move(x, 302)
+        await page.waitForFunction(
+          (old) => window.pose.fwd.some((v, i) => Math.abs(v - old[i]) > 0.005),
+          before,
+          { timeout: 12000 },
+        )
+        assert.equal(await page.evaluate(() => document.pointerLockElement?.tagName), 'CANVAS')
+      }
       await page.keyboard.press('Escape')
       await page.waitForFunction(
         () => !document.pointerLockElement && !document.body.classList.contains('exploring'),
       )
       assert.equal(await hint.isVisible(), false)
-      // Simulate denied capture, including loss of mousemove events as the
-      // physical pointer crosses the top of the window.
-      await page.locator('canvas').evaluate((canvas) => {
-        canvas.requestPointerLock = () => Promise.reject(new DOMException('Denied', 'NotAllowedError'))
+      const canvas = page.locator('canvas')
+      const enter = page.locator('#enter')
+      const status = page.locator('#lock-status')
+      // Walking smooths to a stop, but the view direction must be fixed.
+      const heading = await page.evaluate(() => window.pose.fwd)
+
+      // The guide stays visible during a prompt or after denial, and mouse
+      // movement over the page must never emulate an active lock.
+      await canvas.evaluate((c) => {
+        c.requestPointerLock = () => {}
       })
-      await page.locator('#enter').click()
-      await hint.waitFor()
+      await enter.click()
+      assert.equal(await enter.isVisible(), true)
+      assert.equal(await hint.isVisible(), false)
+      await page.keyboard.press('Escape')
+      await page.evaluate(() => document.dispatchEvent(new Event('pointerlockerror')))
+      assert.equal(await status.textContent(), '')
+      await canvas.evaluate((c) => {
+        c.requestPointerLock = () => Promise.reject(new DOMException('Denied', 'NotAllowedError'))
+      })
+      await enter.click()
+      await status.waitFor()
+      assert.match(await status.textContent(), /Mouse lock blocked/)
+      assert.equal(await hint.isVisible(), false)
+      assert.equal(await enter.isVisible(), true)
       await page.mouse.move(620, 48)
       await page.mouse.move(620, -12)
-      const y = await page.evaluate(() => window.pose.fwd[1])
-      await page.waitForFunction((y) => window.pose.fwd[1] > y + 0.08, y, { timeout: 12000 })
       await page.mouse.move(620, 320)
-      await page.locator('canvas').evaluate((canvas) => delete canvas.requestPointerLock)
+      await page.screenshot({ path: OUT + '/capture-blocked.png' })
+      assert.deepEqual(await page.evaluate(() => window.pose.fwd), heading)
+      await canvas.evaluate((c) => {
+        // Emulate focus moving to a browser permission prompt on retry.
+        c.requestPointerLock = () => {
+          window.dispatchEvent(new Event('blur'))
+          return Element.prototype.requestPointerLock.call(c)
+        }
+      })
       await page.mouse.click(620, 320)
       await page.waitForFunction(() => document.pointerLockElement?.tagName === 'CANVAS', null, {
         timeout: 12000,
       })
-      await page.keyboard.press('Escape')
+      await hint.waitFor()
+      assert.equal(await status.textContent(), '')
+      // Browser-initiated lock loss must also leave Explore.
+      await page.evaluate(() => document.exitPointerLock())
       await hint.waitFor({ state: 'hidden' })
       await choose('Best')
       assert.equal(await width(), best)
-      console.log(name, 'pointer lock, mouse look, WASD, Esc, edge turning, recapture, Best restored')
+      console.log(
+        name,
+        'pointer lock beyond viewport, WASD, Esc, denied capture, retry, browser unlock, Best restored',
+      )
     }
     assert.equal(await selected(), 'Best')
     assert.equal(await page.locator('canvas').evaluate((c) => c.getContext('webgl2').getError()), 0)

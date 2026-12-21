@@ -145,3 +145,9 @@ On a local production build served under `/silo/`, Chromium accepted the manifes
 When a browser denied pointer lock the hidden cursor stopped steering at the edge of the viewport. Reproduced this by moving the pointer above the window with capture denied. The fallback now continues turning at the edge, resets the pointer reference on re-entry and accepts a fresh click to retry capture. Esc closes Explore in either mode. The guide distinguishes individual keys from actions, and a small Esc reminder remains in the corner while exploring with a mouse.
 
 Chromium passed native capture, denied capture at the top edge, recapture, movement, escape and simultaneous touch controls. The installed window also captured and released the mouse. Inspected the two desktop overlays and checked the guide for overflow from 320 to 1920 pixels wide. A page cannot confine the operating system cursor when the browser denies pointer lock.
+
+## FPS mouse capture
+
+Desktop Explore waits for the canvas to acquire native pointer lock. Camera rotation uses only relative movement during capture. Removed free-pointer turning at screen edges. The guide remains available while waiting or if the browser denies capture. Esc and browser-initiated unlock restore the controls. The OS chooses where the pointer reappears.
+
+Verified in Chromium that the rendered camera keeps rotating with repeated input beyond the viewport, and that denied capture leaves the view direction unchanged. Exercised cancellation, a simulated permission prompt focus change, retry, Esc and browser-initiated unlock. Tested the service worker update from the prior release after closing the old window.

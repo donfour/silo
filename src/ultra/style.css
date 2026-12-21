@@ -295,9 +295,6 @@ main button {
 .exploring main {
   visibility: hidden;
 }
-.exploring canvas {
-  cursor: none;
-}
 main .logo {
   color: var(--ink);
   filter: drop-shadow(0 1px 1px #000d) drop-shadow(0 0 4px #000b);
@@ -387,6 +384,17 @@ main .logo::before {
   text-transform: uppercase;
   letter-spacing: 0.09em;
   text-shadow: 0 0 6px #000;
+}
+#lock-status {
+  position: absolute;
+  bottom: calc(100% + 1.25rem);
+  max-width: 48ch;
+  font: 500 clamp(13px, 1.7vmin, 16px)/1.5 var(--mono);
+  letter-spacing: normal;
+  text-transform: none;
+  text-shadow:
+    0 1px 3px #000,
+    0 0 6px #000;
 }
 .command,
 .keys {

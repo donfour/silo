@@ -1,95 +1,80 @@
 export function controls(canvas, rotate, mobile) {
   const root = document.body
   const enter = document.querySelector('#enter')
+  const status = document.querySelector('#lock-status')
   const pad = document.querySelector('#stick')
   const thumb = pad.querySelector('i')
   const keys = new Set()
   const stick = { x: 0, y: 0 }
   let look = null,
     move = null,
-    mode = 'idle',
-    previous = null
-  const edge = { x: 0, y: 0 }
+    mode = 'idle'
   const touch = (on) => root.classList.toggle('touch', on)
   touch(mobile || matchMedia('(pointer:coarse)').matches)
-  function setMode(next) {
+
+  // Only the browser can confine the mouse. Stay on the guide until the
+  // canvas actually owns pointer lock, including while a prompt is open.
+  const locked = () => document.pointerLockElement === canvas
+  function setMode(next, message = '') {
     mode = next
-    const active = mode !== 'idle'
+    const active = mode === 'locked'
     root.classList.toggle('exploring', active)
     document.querySelector('main').inert = active
-    previous = null
-    edge.x = edge.y = 0
+    status.textContent = message
     if (!active) keys.clear()
   }
-  function fallback() {
-    // A rejected Promise and a pointerlockerror can both arrive for one
-    // request. Neither should re-enter Explore after Esc or a tab switch.
-    if (mode === 'pending' && !document.hidden && document.pointerLockElement !== canvas) setMode('free')
+  function denied() {
+    // Some engines both reject the promise and fire pointerlockerror.
+    if (mode !== 'pending' || locked()) return
+    const restricted = !canvas.requestPointerLock || window.top !== window
+    setMode(
+      'idle',
+      restricted
+        ? 'Mouse lock unavailable here. Open Silo in a desktop browser tab.'
+        : 'Mouse lock blocked. Allow mouse capture in your browser and click to retry.',
+    )
   }
   function capture() {
-    if (mode === 'pending' || document.pointerLockElement) return
+    if (mode !== 'idle' || document.pointerLockElement) return
     touch(false)
     canvas.focus({ preventScroll: true })
     setMode('pending')
-    if (!canvas.requestPointerLock) return fallback()
+    if (!canvas.requestPointerLock) return denied()
     try {
-      // Keep this call synchronous with the user gesture. Safari can return
-      // void while newer implementations return a Promise.
-      canvas.requestPointerLock()?.catch(fallback)
+      // Safari can return void. Use pointerlockchange as the source of truth.
+      canvas.requestPointerLock()?.catch(denied)
     } catch {
-      fallback()
+      denied()
     }
   }
   enter.onclick = capture
   canvas.addEventListener('click', (e) => {
-    if (e.pointerType === 'touch' || root.classList.contains('touch')) return
-    // A click can regain native capture after a browser's post-Esc cooldown.
-    capture()
+    if (e.pointerType !== 'touch' && !root.classList.contains('touch')) capture()
   })
-  document.addEventListener('pointerlockerror', fallback)
+  document.addEventListener('pointerlockerror', denied)
   document.addEventListener('pointerlockchange', () => {
-    if (document.pointerLockElement === canvas) {
-      if (mode === 'idle') document.exitPointerLock()
+    if (locked()) {
+      // Esc or switching away may have cancelled a pending request.
+      if (mode === 'idle' || document.hidden) document.exitPointerLock()
       else setMode('locked')
     } else if (mode === 'locked') setMode('idle')
   })
-
-  // Restricted webviews can deny pointer lock. Ramp up a continuous turn
-  // over the last 32 pixels so reaching an edge never clips mouse look.
-  function edgeSpeed(position, size) {
-    return (
-      Math.max(-1, Math.min(0, position / 32 - 1)) + Math.min(1, Math.max(0, (position - size) / 32 + 1))
-    )
-  }
-  function trackEdge(e) {
-    edge.x = edgeSpeed(e.clientX, innerWidth)
-    edge.y = edgeSpeed(e.clientY, innerHeight)
-  }
-  function updateLook(dt) {
-    if (mode === 'free' && (edge.x || edge.y)) rotate(edge.x * 1.5 * dt, edge.y * 1.5 * dt)
-  }
   document.addEventListener('mousemove', (e) => {
-    if (document.pointerLockElement === canvas) rotate(e.movementX * 0.003, e.movementY * 0.003)
-    else if (mode === 'free') {
-      if (previous) rotate((e.clientX - previous.x) * 0.003, (e.clientY - previous.y) * 0.003)
-      previous = { x: e.clientX, y: e.clientY }
-      trackEdge(e)
-    }
+    if (mode === 'locked' && locked()) rotate(e.movementX * 0.003, e.movementY * 0.003)
   })
-  document.documentElement.addEventListener('mouseleave', (e) => {
-    if (mode !== 'free') return
-    trackEdge(e)
-    // Re-entering the window at a different point must not snap the camera.
-    previous = null
+  canvas.addEventListener('contextmenu', (e) => {
+    if (locked()) e.preventDefault()
   })
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Escape') {
-      if (document.pointerLockElement) document.exitPointerLock()
+      if (locked()) document.exitPointerLock()
       setMode('idle')
+      return
     }
     if (e.altKey || e.metaKey || e.ctrlKey) return
+    if (e.code === 'Enter' && e.target === canvas && !e.repeat) capture()
+    if (mode !== 'locked' || !locked()) return
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight'].includes(e.code)) keys.add(e.code)
-    if (e.code === 'Enter' && e.target === canvas) capture()
   })
   window.addEventListener('keyup', (e) => keys.delete(e.code))
   function releasePad() {
@@ -101,7 +86,9 @@ export function controls(canvas, rotate, mobile) {
     keys.clear()
     look = null
     releasePad()
-    if (mode !== 'locked') setMode('idle')
+    // A permission prompt can temporarily take focus. Cancel only if
+    // the page actually goes into the background while awaiting a grant.
+    if (document.hidden && mode === 'pending') setMode('idle')
   }
   window.addEventListener('blur', clear)
   document.addEventListener('visibilitychange', clear)
@@ -149,5 +136,5 @@ export function controls(canvas, rotate, mobile) {
   canvas.addEventListener('lostpointercapture', (e) => {
     if (e.pointerId === look?.id) look = null
   })
-  return { keys, stick, updateLook }
+  return { keys, stick }
 }
