@@ -123,7 +123,7 @@ The two shaft cameras ran with 4× MSAA at 480 × 240. Each run used the same mo
 | Deep shaft | 3,687,568 → 2,954,858 | 398 → 385 | 8.46 → 14.84 | 7,957 → 7,990 | 7,674 → 7,281 |
 | Shaft | 3,440,682 → 2,683,671 | 355 → 345 | 6.84 → 6.44 | 5,855 → 6,106 | 5,993 → 5,985 |
 
-The Deep shaft median fell 5.1% and the Shaft median changed less than 0.2%. Mean frame times increased 0.4% and 4.3% respectively. This short software test establishes no consistent speedup. CPU scheduling and driver queuing affect both timings. No Apple GPU results have been collected for the optimized build. Recheck all five views at the hardware baseline before making decisions about further optimization.
+The Deep shaft median fell 5.1% and the Shaft median changed less than 0.2%. Mean frame times increased 0.4% and 4.3% respectively. This short software test establishes no consistent speedup. CPU scheduling and driver queuing affect both timings. See the subsequent M3 Pro measurements below. A controlled comparison still requires the same hardware and browser for both builds.
 
 ### Repeatable tests
 
@@ -138,3 +138,63 @@ WIDTH=480 FRAMES=5 SHOTS=4,2 OUT=.local/perf/motion node tests/cinematic-perf.mj
 ```
 
 The comparison runs the uncached and optimized paths in separate browsers. Set `REFERENCE` to the root URL of a separately served baseline with a trailing slash to compare two builds. The test stores PNGs and JSON under `OUT` and fails on any decoded RGB difference. It expects the same graphics backend in both launches. Exact matches on one backend do not establish equivalence on every driver or at every possible camera pose.
+
+### MacBook Pro measurements after the performance pass
+
+The user ran Cinematic+ at 1600 × 800, 4× MSAA and 150 frames per view on an Apple M3 Pro using ANGLE Metal. The earlier measurements identify only an Apple GPU, so the two sets cannot establish a speedup on one device. The browser frame interval and GPU query cover different work and can overlap.
+
+| View | FPS | Median ms | p95 ms | GPU median ms |
+| --- | ---: | ---: | ---: | ---: |
+| East 42 | 73.0 | 13.5 | 15.0 | 22.6 |
+| Gallery | 60.6 | 16.5 | 17.6 | 27.0 |
+| Shaft | 57.3 | 17.3 | 18.8 | 28.7 |
+| Crossing | 90.4 | 10.9 | 12.0 | 17.1 |
+| Deep shaft | 52.1 | 19.1 | 20.4 | 32.2 |
+
+The iPhone 17 completed a single 120-frame Ultra check at 60 fps, 17 ms median and 18 ms p95 at the same resolution and MSAA. The five-view Cinematic+ run reloaded before completion. Memory pressure is plausible. Identifying the cause would require a device termination log or a trace of Safari on the phone.
+
+## Cinematic+ mobile memory
+
+At 1600 × 800 with 4× MSAA the mobile ASTC path reduces estimated graphics allocations by about 68%. The viewer estimates texture storage including mipmaps, geometry buffers and offscreen attachments. These decimal MB figures exclude the browser canvas, compositor, CPU copies, temporary decodes, shader programs, driver overhead and alignment. A driver may also expand compressed data. Actual process memory and peak usage require device instrumentation.
+
+| Profile | Textures MB | Geometry MB | Render targets MB | Total MB |
+| --- | ---: | ---: | ---: | ---: |
+| Original assets, also current desktop at the same settings | 705.2 | 63.8 | 89.0 | 858.0 |
+| Mobile with ASTC | 120.8 | 63.8 | 89.0 | 273.6 |
+| Mobile WebP fallback | 204.7 | 63.8 | 89.0 | 357.5 |
+| Recovery, 1280 × 640 with TAA, ASTC | 120.8 | 63.8 | 17.6 | 202.3 |
+| Recovery, 1280 × 640 with TAA, WebP | 204.7 | 63.8 | 17.6 | 286.1 |
+
+Phones share a 2048² color array between the two high quality material programs, use 1024² normals and 512² secondary maps, and upload the height field as a single channel. On supporting devices the two main arrays use native ASTC 4×4 with precomputed mipmaps. A rejected compressed array is released and replaced with compact WebPs. Uploads run one layer at a time. The desktop viewer keeps its original independent material stacks, including 4096² color maps and 2048² normals. Both paths keep the same meshes, shader effects, lighting data, reflection probes and view distances. The mobile reduction is most visible on small markings and glass at close range.
+
+The benchmark reuses the canvas and offscreen targets between cameras, waits on the oldest mobile GPU fence when three submissions are pending, and releases fences on exit. Automatic tuning skips widths above 1600 on phones and 1280 in recovery mode. Larger manual choices remain available and use more memory. The session marker records the current test label and timestamp locally. Completion and cancellation clear it. A surviving marker less than ten minutes old opens the controls in recovery mode. Loss of the WebGL context shows a manual recovery link.
+
+### Reproducing the checks
+
+The generated mobile assets are checked in. After changing the desktop scans, regenerate them with the existing development dependencies. Run the following from the repository root after `npm ci`.
+
+```sh
+node scripts/cinematic/mobile.mjs
+node tests/mobile-textures.mjs
+npm run build
+npm run preview -- --host 127.0.0.1 --port 4217
+```
+
+With Playwright browsers installed, run these from a second shell. The first command attempts the full moving benchmark and can take a long time on software WebGL.
+
+```sh
+export BASE=http://127.0.0.1:4217/
+WEBKIT=1 node tests/cinematic-mobile.mjs
+WEBKIT=1 ALLOCATION_ONLY=1 LOSE_CONTEXT=1 node tests/cinematic-mobile.mjs
+WEBP=1 RECOVER=1 ALLOCATION_ONLY=1 LOSE_CONTEXT=1 node tests/cinematic-mobile.mjs
+WIDTH=480 FRAMES=3 node tests/cinematic-mobile.mjs
+```
+
+For manual testing use `?cinematic&controls`. Append `&mobile` to force compact assets, `&mobile=webp` to disable ASTC, `&mobile=0` to force desktop assets or `&safe` to try recovery settings. In the console, `window.trial.memory` reports the current estimates in bytes. After **Test all views**, `window.lastBench` contains the samples and graphics estimate.
+
+### Verification for the mobile release
+
+- All five Chromium desktop captures at 1920 × 960, 4× MSAA and two temporal samples matched the preceding release byte for byte, including the two shaft views. The comparison used ANGLE and Mesa llvmpipe on Linux.
+- Playwright WebKit rendered all five mobile camera positions individually at 1600 × 800 with 4× MSAA and the two ASTC arrays. Three reviewers compared the Crossing and Deep shaft images against production stills. They distinguished the renders from the stills. The glass wear, bridge finishes and repeated shadow patterns remain visible limitations.
+- After a rendered startup, the allocation test skipped raster commands for 150 steps in each of the five views. WebKit at 1600 × 800 and Chromium with forced WebP recovery at 1280 × 640 both kept one target set. Neither made extra canvas dimension writes or created additional tracked textures, buffers, framebuffers, renderbuffers or vertex arrays. Both reached three pending fences and finished with zero. Both showed the recovery link after forced WebGL context loss.
+- These tests used software graphics and a mobile browser configuration. A real iPhone 17 run with all 750 moving frames remains the hardware acceptance test. A WebKit renderer string of “Apple GPU” under emulation does not identify the test computer's hardware.

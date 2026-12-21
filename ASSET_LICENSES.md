@@ -64,3 +64,7 @@ The two Apple TV production images linked in [the camera studies](references/stu
 The new geometry in `src/ultra/cinematic/joinery.bin` is generated in Blender by `scripts/cinematic/joinery.py` using the project's moulding and export routines. The denoised `scripts/cinematic/bounce320.npy` is diffuse receiver data from the Deepwell East 42 source scene. The runtime `light.webp` combines this with the existing Deepwell lightmaps. The surface shaders use the CC0 Poly Haven scans listed above. No additional third-party model, photograph, video, font or splat is embedded in the new route.
 
 The two reference stills linked in [the reference log](references/studies.md) and the [Apple TV press gallery](https://www.apple.com/tv-pr/originals/silo/episodes-images/) were used for private visual review. Apple and the production's rights holders retain their rights. Public screenshots are renders of the project's own geometry. The comparison utility only embeds production stills when supplied locally.
+
+## Mobile material pack
+
+The WebP and KTX files in `src/ultra/mobile/` are resized or compressed derivatives of the existing Ultra maps credited above. The compressed height data contains the red channel of the Extreme relief maps. The underlying Poly Haven scans retain their CC0 license. The [offline packing script](scripts/cinematic/mobile.mjs) uses [sharp](https://sharp.pixelplumbing.com/) and [Basis Universal](https://github.com/BinomialLLC/basis_universal) (Apache-2.0). The mobile viewer uploads the pre-encoded ASTC blocks directly.

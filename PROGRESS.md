@@ -97,3 +97,9 @@ Locked the reviewed helix, bridge and lighting at `cinematic-helix-v1` (`d0e37b6
 The renderer now evaluates the existing GLSL mould once per section shape with WebGL2 transform feedback. The gallery and ordinary stair keep their original normals. Only the two widened stair sections store additional normals. All mesh LODs reuse these buffers. Small indexed groups have tighter bounds, with guard space for temporal sampling. The shader, detail distances, texture maps and sample counts retain the original visual settings.
 
 The automated checks cover both submission paths, conservative clipping and navigation. Custom QA views now restore the named camera they borrow. See [performance notes](PERFORMANCE.md) for image parity, device measurements and remaining work.
+
+## Cinematic+ mobile memory
+
+Reduced mobile graphics storage with precomputed ASTC arrays, smaller WebP fallbacks, shared material layers, sequential uploads and single-channel relief. Added benchmark cancellation on touch, bounded GPU submissions and a lower-memory retry after an interruption. The phone default keeps the 1600 × 800 output and up to 4× MSAA. All five full-quality desktop regression images matched the previous release exactly.
+
+See [memory accounting and QA](PERFORMANCE.md#cinematic-mobile-memory) for estimates and tests. The remaining hardware check is a full Cinematic+ **Test all views** on an iPhone 17. If the OS still terminates the tab, collect the last view, graphics line or recovery notice and the Safari termination log to distinguish memory pressure from a graphics reset.

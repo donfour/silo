@@ -1,3 +1,4 @@
+import { materialArray, benchmarkMarker } from './mobile.js'
 import { sectionBaker, partition, visibility } from './cinematic/sections.js'
 import { section, sectionGLSL } from './cinematic/section.js'
 import { studies as newStudies } from './cinematic/studies.js'
@@ -14,6 +15,12 @@ import AGE from './photo/age.glsl?raw'
 import ULTRA from './ultra.frag?raw'
 
 export function start(payload) {
+  const mobile = !!payload.mobile
+  const compressed = []
+  async function bitmap(source) {
+    const bytes = typeof source === 'function' ? await source() : source
+    return createImageBitmap(new Blob([bytes], { type: 'image/webp' }), { colorSpaceConversion: 'none' })
+  }
   // Post-processing and render targets
   let extreme = null,
     previous = null,
@@ -99,6 +106,7 @@ export function start(payload) {
       post,
       cinematic ? HEADER.replace('300 es', '300 es\n#define CINEMA') : HEADER,
       photo ? STOCK.replace('300 es', '300 es' + printDefines) : STOCK,
+      mobile,
     )
     if (photo) {
       const { default: bays } = await import('./photo/returns.bin?url')
@@ -417,37 +425,37 @@ void main(){
     const aux = progs[5].pg
     gl.useProgram(aux)
     for (let [k, i] of [
-      ['largeMaps', 1],
+      ['largeMaps', mobile ? 9 : 1],
       ['bounce', 2],
       ['drum', 7],
       ['probe', 8],
     ])
       gl.uniform1i(gl.getUniformLocation(aux, k), i)
-    function load(src) {
-      return createImageBitmap(new Blob([src], { type: 'image/webp' }), { colorSpaceConversion: 'none' })
+    // The phone uses the same 2K material stack for both programs.
+    if (!mobile) {
+      const t = gl.TEXTURE_2D_ARRAY
+      gl.activeTexture(gl.TEXTURE1)
+      gl.bindTexture(t, gl.createTexture())
+      gl.texStorage3D(t, 12, gl.RGBA8, 2048, 2048, 4)
+      gl.texParameteri(t, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+      const af = gl.getExtension('EXT_texture_filter_anisotropic')
+      if (af && !software)
+        gl.texParameterf(
+          t,
+          af.TEXTURE_MAX_ANISOTROPY_EXT,
+          Math.min(4, gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)),
+        )
+      for (let i = 0; i < 4; i++) {
+        let bmp = await bitmap(payload.hd[i])
+        gl.texSubImage3D(t, 0, 0, 0, i, 2048, 2048, 1, gl.RGBA, gl.UNSIGNED_BYTE, bmp)
+        bmp.close()
+      }
+      gl.generateMipmap(t)
+      texBytes += (4 * 4 * (4 ** 12 - 1)) / 3
     }
-    const t = gl.TEXTURE_2D_ARRAY
-    gl.activeTexture(gl.TEXTURE1)
-    gl.bindTexture(t, gl.createTexture())
-    gl.texStorage3D(t, 12, gl.RGBA8, 2048, 2048, 4)
-    gl.texParameteri(t, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
-    const af = gl.getExtension('EXT_texture_filter_anisotropic')
-    if (af && !software)
-      gl.texParameterf(
-        t,
-        af.TEXTURE_MAX_ANISOTROPY_EXT,
-        Math.min(4, gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)),
-      )
-    for (let i = 0; i < 4; i++) {
-      let bmp = await load(payload.hd[i])
-      gl.texSubImage3D(t, 0, 0, 0, i, 2048, 2048, 1, gl.RGBA, gl.UNSIGNED_BYTE, bmp)
-      bmp.close()
-    }
-    gl.generateMipmap(t)
-    texBytes += (4 * 4 * (4 ** 12 - 1)) / 3
     gl.activeTexture(gl.TEXTURE2)
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
-    let img = await load(payload.gi)
+    let img = await bitmap(payload.gi)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img)
     texSetup(gl.TEXTURE_2D)
     texBytes += img.width * img.height * 4
@@ -455,7 +463,7 @@ void main(){
     for (let k of [7, 8]) {
       gl.activeTexture(gl.TEXTURE0 + k)
       gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
-      let img = await load(k === 7 ? payload.core : payload.probe)
+      let img = await bitmap(k === 7 ? payload.core : payload.probe)
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img)
       gl.texParameteri(
         gl.TEXTURE_2D,
@@ -505,6 +513,7 @@ void main(){
     )
       return
     dropTargets()
+    targetBuilds++
     let owned = []
     function make(k) {
       let item = gl['create' + k]()
@@ -540,7 +549,11 @@ void main(){
       return obj
     }
     gl.activeTexture(gl.TEXTURE4)
+    // RGBA8 and a four-byte allowance for depth24. Excludes the browser's
+    // canvas, driver bookkeeping, shader storage and transient decoding.
+    const attachmentBytes = (tracing ? 12 : 8) * (1 + samples)
     targets = {
+      bytes: w * h * (attachmentBytes + 0.5 + (tracing ? 9 : 0)),
       w,
       h,
       samples,
@@ -713,26 +726,40 @@ void main(){
     ])
       gl.uniform1i(gl.getUniformLocation(pg, name), unit)
     const af = gl.getExtension('EXT_texture_filter_anisotropic')
-    async function decode(s) {
-      return createImageBitmap(new Blob([s], { type: 'image/webp' }), { colorSpaceConversion: 'none' })
-    }
+    let astc = payload.astc
     async function array(index, name, w, h, aniso = 1) {
       const t = gl.TEXTURE_2D_ARRAY,
         images = payload[name],
         mip = 1 + Math.floor(Math.log2(Math.max(w, h)))
       gl.activeTexture(gl.TEXTURE0 + index)
+      function configure() {
+        gl.texParameteri(t, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+        if (index === 11) gl.texParameteri(t, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+        if (af && !software && aniso > 1)
+          gl.texParameterf(
+            t,
+            af.TEXTURE_MAX_ANISOTROPY_EXT,
+            Math.min(cinematic ? 16 : aniso, gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)),
+          )
+      }
+      if (astc && name !== 'reflection') {
+        const prefix = name === 'ultra' ? 'ultra' : 'normal'
+        try {
+          texBytes += await materialArray(gl, astc, (i) => payload.compressed(prefix, i), w, configure)
+          compressed.push(name)
+          payload[name] = []
+          return
+        } catch (error) {
+          if (gl.isContextLost()) throw error
+          console.warn('Using compact WebP materials', error)
+          astc = null
+        }
+      }
       gl.bindTexture(t, gl.createTexture())
       gl.texStorage3D(t, mip, gl.RGBA8, w, h, images.length)
-      gl.texParameteri(t, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
-      if (index === 11) gl.texParameteri(t, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-      if (af && !software && aniso > 1)
-        gl.texParameterf(
-          t,
-          af.TEXTURE_MAX_ANISOTROPY_EXT,
-          Math.min(cinematic ? 16 : aniso, gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)),
-        )
+      configure()
       for (let i = 0; i < images.length; i++) {
-        const image = await decode(images[i])
+        const image = await bitmap(images[i])
         if (image.width !== w || image.height !== h) throw Error('Invalid ' + name + ' size')
         gl.texSubImage3D(t, 0, 0, 0, i, w, h, 1, gl.RGBA, gl.UNSIGNED_BYTE, image)
         image.close()
@@ -741,14 +768,15 @@ void main(){
       gl.generateMipmap(t)
       texBytes += (w * h * 4 * images.length * 4) / 3
     }
-    await array(9, 'ultra', 4096, 4096, 4)
-    await array(10, 'nrm', 2048, 2048, 4)
+    const size = mobile ? 2048 : 4096
+    await array(9, 'ultra', size, size, 4)
+    await array(10, 'nrm', size / 2, size / 2, 4)
     await array(11, 'reflection', 640, 320)
     for (let [index, name] of [
       [12, 'light'],
       [13, 'tower'],
     ]) {
-      let image = await decode(payload[name]),
+      let image = await bitmap(payload[name]),
         t = gl.TEXTURE_2D
       gl.activeTexture(gl.TEXTURE0 + index)
       gl.bindTexture(t, gl.createTexture())
@@ -1311,6 +1339,9 @@ void main(){
     cinematic = opt.has('cinematic'),
     photo = cinematic || opt.has('photo'),
     printDefines = photo ? '\n#define PHOTO' + (cinematic ? '\n#define CINEMA' : '') : ''
+  const interrupted = mobile && !qa ? benchmarkMarker() : null
+  const safe = mobile && (opt.has('safe') || !!interrupted)
+  let targetBuilds = 0
   const canvas = $('canvas'),
     stat = $('#stat'),
     gl = canvas.getContext('webgl2', {
@@ -1556,17 +1587,13 @@ void main(){
     sx = l / 18
     sy = (sx * canvas.width) / canvas.height
   }
-  function resize(width, override = false) {
-    let w = Number(width),
-      aspect = 2
-    const h = Math.round(w / aspect)
-    if (h > w) {
-      canvas.width = h > 1920 ? Math.round((w * 1920) / h) : w
-      canvas.height = Math.min(h, 1920)
-    } else {
-      canvas.width = w
-      canvas.height = h
-    }
+  function resize(width) {
+    const w = Number(width),
+      h = Math.round(w / 2)
+    // Setting even an unchanged canvas dimension resets its drawing buffer.
+    // Only resize when the selected output size actually changes.
+    if (canvas.width !== w) canvas.width = w
+    if (canvas.height !== h) canvas.height = h
     gl.viewport(0, 0, canvas.width, canvas.height)
     const native = $('#native').checked && !qa
     canvas.style.width = native
@@ -1581,7 +1608,7 @@ void main(){
     mode = q
     $('#quality').selectedIndex = mode
     reset(s)
-    resize(width, true)
+    resize(width)
   }
   function draw() {
     basis()
@@ -1947,7 +1974,7 @@ void main(){
     software = /llvmpipe|swiftshader|software|basic render/i.test(renderer)
     if (!qa && !software) {
       $('#quality').selectedIndex = mode = 5
-      $('#res').value = 2560
+      $('#res').value = mobile ? 1600 : 2560
     }
     if (software && !raw && !qa) {
       $('#quality').selectedIndex = mode = 3
@@ -1965,30 +1992,35 @@ void main(){
     ]
     let tx = gl.createTexture()
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, tx)
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 11, gl.RGBA8, 1024, 1024, 14)
-    texBytes = (14 * 4 * (4 ** 11 - 1)) / 3
+    const scanSize = mobile ? 512 : 1024
+    const mipCount = Math.log2(scanSize) + 1
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, mipCount, gl.RGBA8, scanSize, scanSize, 14)
+    texBytes = (14 * 4 * (4 ** mipCount - 1)) / 3
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
-    let loaded = Promise.all(
-      payload.images.map(async (src, id) => {
-        let bitmap = await createImageBitmap(new Blob([src], { type: 'image/webp' }), {
-          colorSpaceConversion: 'none',
-        })
+    async function uploadScan(src, id) {
+      const image = await bitmap(src)
+      try {
         gl.texSubImage3D(
           gl.TEXTURE_2D_ARRAY,
           0,
           0,
           0,
           id,
-          1024,
-          1024,
+          scanSize,
+          scanSize,
           1,
           gl.RGBA,
           gl.UNSIGNED_BYTE,
-          bitmap,
+          image,
         )
-        bitmap.close()
-      }),
-    )
+      } finally {
+        image.close()
+      }
+    }
+    let loaded
+    if (mobile) {
+      for (const [id, src] of payload.images.entries()) await uploadScan(src, id)
+    } else loaded = Promise.all(payload.images.map(uploadScan))
     await MeshoptDecoder.ready
     let file = payload.file
     function decode([off, len], n, stride, type) {
@@ -2078,7 +2110,7 @@ void main(){
       sets.push({ lod: [fittings()] })
     }
     await loaded
-    payload.file = ''
+    file = payload.file = ''
     payload.images = []
     gl.generateMipmap(gl.TEXTURE_2D_ARRAY)
     await studioMaps()
@@ -2089,7 +2121,8 @@ void main(){
       try {
         await loadExtreme()
         $('#quality').selectedIndex = mode = 6
-        $('#res').value = software ? 640 : matchMedia('(pointer:coarse)').matches ? 1600 : 1920
+        $('#res').value =
+          software && !mobile ? 640 : mobile || matchMedia('(pointer:coarse)').matches ? 1600 : 1920
       } catch (error) {
         if (qa) throw error
         loadError = 'Extreme could not start. ' + error.message
@@ -2097,6 +2130,10 @@ void main(){
     }
     gl.enable(gl.DEPTH_TEST)
     gl.depthFunc(gl.LEQUAL)
+    if (safe) {
+      $('#res').value = 1280
+      $('#ms').checked = false
+    }
     resize(qa ? 640 : $('#res').value)
     reset(Math.max(0, Math.min(cams.length - 1, Number.parseInt(opt.get('shot')) || 0)))
     if (photo && opt.has('ground') && !qa) toggleWalk()
@@ -2126,6 +2163,19 @@ void main(){
         return texBytes
       },
       vbo,
+      get memory() {
+        const buffers = targets?.bytes || 0
+        return {
+          mobile,
+          safe,
+          compressed: [...compressed],
+          textures: Math.round(texBytes),
+          geometry: vbo,
+          buffers,
+          targetBuilds,
+          total: Math.round(texBytes + vbo + buffers),
+        }
+      },
       version: gl.getParameter(gl.VERSION),
       raw,
     }
@@ -2144,6 +2194,11 @@ void main(){
     }
     $('main').hidden = false
     if (software) stat.textContent = 'Software graphics detected'
+    if (safe) {
+      stat.textContent =
+        (interrupted ? 'Previous test interrupted at ' + interrupted + '. ' : '') +
+        'Recovery settings · 1280 × 640 · MSAA off'
+    }
     if (loadError) stat.textContent = loadError
     for (const e of document.querySelectorAll('select,#native,#ms'))
       e.addEventListener('change', () => {
@@ -2254,6 +2309,7 @@ void main(){
       if (busy) return
       const controls = document.querySelectorAll('main button,main input,select')
       controls.forEach((c) => (c.disabled = true))
+      busy = true
       $('main').hidden = true
       $('#eye').hidden = true
       const initial = [mode, +$('#res').value]
@@ -2261,7 +2317,8 @@ void main(){
       const original = { mark, pos: [...pos], yaw, pitch, walker, upright }
       $('#timing').hidden = false
       function caption(msg) {
-        $('#timing').textContent = msg + '  ·  Esc to stop'
+        $('#timing').textContent = msg + (mobile ? '  ·  Tap to stop' : '  ·  Esc to stop')
+        if (mobile) benchmarkMarker(msg)
       }
       function line(r) {
         return (
@@ -2331,12 +2388,20 @@ void main(){
             caption(i + 1 + ' / ' + cams.length + ' · ' + names[i])
             results.push(await window.benchLive(i, ...initial, 150))
           }
-          window.lastBench = { renderer, results, goal: 60, all: true }
+          const memory = window.trial.memory
+          window.lastBench = { renderer, results, goal: 60, all: true, memory }
           stat.textContent =
             label(results[0]) + ' · 150 frames each\n' + results.map(line).join('\n') + '\n' + renderer
+          if (mobile) {
+            const maps = ['WebP', 'ASTC + WebP', 'ASTC'][memory.compressed.length]
+            stat.textContent +=
+              '\nMobile · ' + maps + ' · ~' + Math.round(memory.total / 1e6) + ' MB graphics'
+          }
           return
         }
         for (let [q, w] of choices) {
+          // Do not probe desktop resolutions on a constrained device.
+          if (target && mobile && w > (safe ? 1280 : 1600)) continue
           caption(names[mark] + ' · ' + presetNames[q] + ' · ' + w + ' px')
           $('#res').value = w
           stat.textContent =
@@ -2388,6 +2453,7 @@ void main(){
         $('#res').value = initial[1]
         $('#quality').selectedIndex = initial[0]
       } finally {
+        if (mobile && !gl.isContextLost()) benchmarkMarker(null)
         $('#timing').hidden = true
         $('main').hidden = false
         $('#eye').hidden = true
@@ -2406,6 +2472,9 @@ void main(){
         dirty = true
       }
     }
+    $('#timing').onclick = () => {
+      abortTest = true
+    }
     $('#all').onclick = () => profile(0, true)
     $('#bench').onclick = () => profile()
     $('#tune30').onclick = () => profile(30)
@@ -2417,7 +2486,7 @@ void main(){
     }
     $('#eye').onclick = toggle
     $('#hide').onclick = toggle
-    if (photo && !loadError && !opt.has('controls')) {
+    if (photo && !loadError && !safe && !opt.has('controls')) {
       $('#eye').textContent = 'Controls · H'
       toggle()
     }
@@ -2462,6 +2531,7 @@ void main(){
       }
     }
     function step(t) {
+      if (mobile && gl.isContextLost()) return
       requestAnimationFrame(step)
       let dt = Math.min(0.15, (t - last) * 0.001)
       last = t
@@ -2492,6 +2562,7 @@ void main(){
   }
 
   window.benchLive = async (view, q, width, n) => {
+    const managed = busy
     setup(view, q, width)
     busy = true
     let t = [],
@@ -2520,8 +2591,30 @@ void main(){
         gl.deleteQuery(q)
       }
     }
+    // Bound mobile work in flight without a synchronous readback per frame.
+    // Yield while the oldest of three submissions is still pending.
+    const fences = []
+    async function present() {
+      if (mobile) {
+        const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+        if (fence) fences.push(fence)
+      }
+      await wait()
+      if (fences.length < 3) return
+      const oldest = fences[0]
+      for (let n = 0; ; n++) {
+        const status = gl.clientWaitSync(oldest, 0, 0)
+        if (status === gl.WAIT_FAILED || gl.isContextLost() || n > 180)
+          throw Error('GPU stopped responding. Retry with MSAA off.')
+        if (status !== gl.TIMEOUT_EXPIRED) break
+        if (abortTest) throw Error('Benchmark stopped')
+        await wait()
+      }
+      gl.deleteSync(fences.shift())
+    }
     try {
       function frame(i) {
+        if (gl.isContextLost()) throw Error('WebGL context lost')
         if (abortTest) throw Error('Benchmark stopped')
         let a = (i * Math.PI * 2) / n
         reset(view, false)
@@ -2532,8 +2625,9 @@ void main(){
         draw()
       }
       for (let i = -6; i < 0; i++) {
-        await wait()
+        if (!mobile || i === -6) await wait()
         frame(i)
+        if (mobile) await present()
       }
       sync()
       await wait()
@@ -2552,7 +2646,7 @@ void main(){
         if (i % 8 === 7) collect()
         tris += tri
         dc += calls
-        await wait()
+        await present()
         if (i === n - 1) sync()
         let now = performance.now()
         t.push(now - prev)
@@ -2575,12 +2669,15 @@ void main(){
         ans.gpuMs = stats(times).medianMs
         ans.gpuSamples = times
       }
-      reset(view)
-      draw()
-      busy = false
-      last = performance.now()
+      if (!managed) {
+        reset(view)
+        draw()
+      }
       return ans
     } finally {
+      busy = managed
+      last = performance.now()
+      for (const fence of fences) gl.deleteSync(fence)
       for (let query of pending) gl.deleteQuery(query)
     }
   }

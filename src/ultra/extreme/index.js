@@ -2,6 +2,7 @@ import material from './material.glsl?raw'
 import rays from './rays.frag?raw'
 import combine from './combine.glsl?raw'
 import volumeURL from './field.bin?url'
+import heightURL from '../mobile/height.bin?url'
 import reliefURL from './relief.webp?url'
 
 async function download(url) {
@@ -18,7 +19,13 @@ async function decodeField() {
   return data
 }
 
-async function decodeRelief() {
+async function decodeRelief(mobile) {
+  if (mobile) {
+    const stream = (await download(heightURL)).stream().pipeThrough(new DecompressionStream('gzip'))
+    const height = new Uint8Array(await new Response(stream).arrayBuffer())
+    if (height.length !== 4 * 1024 * 1024) throw Error('Incomplete height map')
+    return height
+  }
   const blob = await download(reliefURL)
   return Promise.all(
     [0, 1, 2, 3].map((i) =>
@@ -27,8 +34,8 @@ async function decodeRelief() {
   )
 }
 
-export async function prepare(gl, program, pass, header, stock) {
-  const [data, heights] = await Promise.all([decodeField(), decodeRelief()])
+export async function prepare(gl, program, pass, header, stock, mobile = false) {
+  const [data, heights] = await Promise.all([decodeField(), decodeRelief(mobile)])
   const surface = program(false, false, false, 3, material)
   gl.useProgram(surface.pg)
   for (const [name, unit] of [
@@ -55,13 +62,15 @@ export async function prepare(gl, program, pass, header, stock) {
   gl.texParameteri(vol, gl.TEXTURE_WRAP_R, gl.REPEAT)
   gl.activeTexture(gl.TEXTURE15)
   gl.bindTexture(arr, gl.createTexture())
-  gl.texStorage3D(arr, 11, gl.RGBA8, 1024, 1024, 4)
-  heights.forEach((image, i) => {
-    gl.texSubImage3D(arr, 0, 0, 0, i, 1024, 1024, 1, gl.RGBA, gl.UNSIGNED_BYTE, image)
-    image.close()
-  })
+  gl.texStorage3D(arr, 11, mobile ? gl.R8 : gl.RGBA8, 1024, 1024, 4)
+  if (mobile) gl.texSubImage3D(arr, 0, 0, 0, 0, 1024, 1024, 4, gl.RED, gl.UNSIGNED_BYTE, heights)
+  else
+    heights.forEach((image, i) => {
+      gl.texSubImage3D(arr, 0, 0, 0, i, 1024, 1024, 1, gl.RGBA, gl.UNSIGNED_BYTE, image)
+      image.close()
+    })
   gl.generateMipmap(arr)
   gl.activeTexture(gl.TEXTURE0)
   if (gl.getError() !== gl.NO_ERROR) throw Error('Could not allocate Extreme textures')
-  return { surface, trace, resolve, bytes: data.length + (16 * (4 ** 11 - 1)) / 3 }
+  return { surface, trace, resolve, bytes: data.length + ((mobile ? 4 : 16) * (4 ** 11 - 1)) / 3 }
 }

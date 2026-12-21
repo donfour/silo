@@ -301,3 +301,19 @@ small {
 canvas:fullscreen {
   object-fit: contain;
 }
+
+#graphicsLost {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 16px;
+  z-index: 3;
+  margin: 0;
+  background: #090d0d;
+}
+#graphicsLost a {
+  padding: 14px;
+  text-decoration: underline;
+}
