@@ -32,7 +32,7 @@ export async function parts(packed) {
     const ix = new Uint32Array(raw, offset + size, count)
     const bounds =
       result.length > 5
-        ? [15.11, -0.65, -0.69, 17.76, 0.65, 5.1]
+        ? [14.21, -0.65, -0.69, 17.76, 0.65, 5.1]
         : result.length > 2
           ? [16.61, 0.49, 0.82, 17.25, 1.21, 5.01]
           : result.length === 0

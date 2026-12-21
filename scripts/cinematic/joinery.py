@@ -209,7 +209,7 @@ for style in range(3):
 # Western load-bearing return. Separate compression rings, rolled splines
 # and glazed units allow the near side to be inspected from the gallery.
 for fine in [True, False]:
-    R = 15.73
+    R = 14.89
     L = 0.12
     parts = []
 
@@ -307,7 +307,7 @@ for fine in [True, False]:
                 radial("Captive nut", 6, 0.566, 0.019, 0.019, sign * 0.221, 0.005)
     parts.append(
         box(
-            "Transfer arm", 1, 16.84, 0, -0.313, 1.75, 0.53, 0.368, 0.058 if fine else 0
+            "Transfer arm", 1, 16.42, 0, -0.313, 2.59, 0.53, 0.368, 0.058 if fine else 0
         )
     )
     export(parts)

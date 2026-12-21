@@ -1,12 +1,12 @@
+import { section, stairEdge } from '../cinematic/section.js'
+
 // In metres. Two interleaved stairs advance 120 degrees and 28 risers per
 // landing. Track the winding explicitly. Choosing a floor from XY alone would
 // send the walker to another flight at every projected crossing.
 const TURN = (2 * Math.PI) / 3
 const A = Math.asin(3.16 / 9.41)
 const H = 4.94
-const CORE = 4.89,
-  STAIR = 7.41,
-  RIM = 18.32,
+const RIM = 18.32,
   BACK = 19.54
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 
@@ -14,7 +14,7 @@ export class Walker {
   constructor(cinema = false) {
     this.cinema = cinema
     this.x = 12.35
-    this.y = -0.62
+    this.y = cinema ? -0.51 : -0.62
     this.z = 0
     this.level = 0
     this.vx = this.vy = this.phase = this.sway = 0
@@ -42,12 +42,22 @@ export class Walker {
     const sign = x * c + y * s < 0 ? -1 : 1
     const u = sign * (x * c + y * s),
       v = sign * (y * c - x * s)
-    if (r > STAIR && r < RIM) {
-      const corner = Math.max(8.864 - u, u - 15.76, 0)
+    const off0 = Math.atan2(v, u)
+    const flight = off0 < 0 ? this.level - 1 : this.level
+    const fraction = ((off0 < 0 ? TURN : 0) + off0 - A) / (TURN - 2 * A)
+    const outer = this.cinema ? stairEdge(flight, fraction) : 7.41
+    const core = this.cinema ? 4.89 * section.core : 4.89
+    if (r > outer && r < RIM) {
+      // The straight run is extended toward the centre. Invert the
+      // radial offset at each bell before evaluating the cast fillet.
+      const scale = this.cinema ? section.outer : 1
+      const corner = Math.max(8.864 - u / scale, u - 15.76, 0)
       let half = Math.min(2.18, 3.16 - Math.sqrt(Math.max(0, 1.98 ** 2 - corner ** 2)))
       if (this.cinema) {
         const bell = clamp((half + 0.6 - 1.79) / 0.85, 0, 1)
-        half -= 0.349 * (1 - bell * bell * (3 - 2 * bell))
+        const taper = clamp((u - 15.88) / 1.42, 0, 1)
+        const width = scale + (1 - scale) * taper * taper * (3 - 2 * taper)
+        half = width * (half + 0.6 - section.inset * (1 - bell * bell * (3 - 2 * bell))) - 0.6
       }
       // At even levels an original projecting window sits on one cheek.
       const blocked = Math.abs(this.level) % 2 === 0
@@ -55,9 +65,9 @@ export class Walker {
         blocked && v > 0 ? Math.min(half, 0.19 + Math.max(0, Math.abs(u - 17.6) - 0.35) * 0.9) : half
       if (Math.abs(v) > limit) {
         const lateral = Math.abs(v) - limit
-        const radial = Math.min(r - STAIR, RIM - r)
+        const radial = Math.min(r - outer, RIM - r)
         if (radial < lateral) {
-          const edge = r < (STAIR + RIM) / 2 ? STAIR : RIM
+          const edge = r < (outer + RIM) / 2 ? outer : RIM
           x *= edge / r
           y *= edge / r
         } else {
@@ -68,10 +78,10 @@ export class Walker {
       }
     }
     r = Math.hypot(x, y)
-    const radius = clamp(r, CORE, BACK)
+    const radius = clamp(r, core, BACK)
     let off = Math.atan2(sign * (y * c - x * s), sign * (x * c + y * s))
     this.z = this.level * H
-    if (radius <= STAIR + 0.001) {
+    if (radius <= outer + 0.001) {
       if (off > TURN * 0.5) {
         this.level++
         off -= TURN
@@ -92,8 +102,11 @@ export class Walker {
       const f = (Math.sign(off) * Math.max(0, Math.abs(off) - A)) / (TURN - 2 * A)
       this.z = (this.level + f) * H
     }
-    this.x = (x * radius) / r
-    this.y = (y * radius) / r
+    // A preset change checks the new limits with a zero-length step.
+    // Keep coordinates bit-exact when no radial correction is needed.
+    const correction = radius / r
+    this.x = x * correction
+    this.y = y * correction
   }
   advance(dt, keys, yaw, bob = true, handedness = 1) {
     const f = keys.has('KeyW') - keys.has('KeyS')

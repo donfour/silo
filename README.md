@@ -6,13 +6,13 @@
 
 [Walk from East 42](https://donfour.github.io/silo/?cinematic&ground) · [Look across the bridge](https://donfour.github.io/silo/?cinematic&shot=3) · [Look up the shaft](https://donfour.github.io/silo/?cinematic&shot=4)
 
-[![Cinematic+ crossing](screenshots/cinematic/crossing.jpg)](https://donfour.github.io/silo/?cinematic&shot=3)
+[![Cinematic+ crossing](screenshots/helix/crossing.jpg)](https://donfour.github.io/silo/?cinematic&shot=3)
 
 Use **WASD** to move and drag to look. Double-click to lock the mouse and press **Esc** to release. Hold **Shift** to run. **F** switches between walking and flight. **H** opens the controls. **B** compares Ultra from the current position.
 
-This precision pass changes the winding, casts the 28 individual stair nosings, recesses the bridge services and adds new opal fixtures. Circuit output drives the light in the glass, the spill on the pier and the surrounding haze. The WebGL2 renderer uses the original scanned materials and a new Cycles relight. This is an optional, demanding route. The root URL still opens Ultra.
+The revised staircase opens into a wider passing bay every third level. Two narrower bridges connect each landing to the outer gallery. Moving through the shaft reveals the backs of the fixtures, the crossbeams, the stair underside and the changing mix of warm and cool light.
 
-[Before and after](screenshots/cinematic/comparison.jpg) · [Gallery and blind tests](screenshots/cinematic/README.md) · [Build, assets and testing](scripts/cinematic/README.md)
+[Before and after](screenshots/helix/comparison.jpg) · [Gallery and blind tests](screenshots/helix/README.md) · [Build, assets and testing](scripts/cinematic/README.md) · [Previous study](screenshots/cinematic/README.md)
 
 ## East 42 photographic study
 

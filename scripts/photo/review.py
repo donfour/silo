@@ -30,7 +30,7 @@ for i, name in enumerate(
     data.append(
         dict(
             reference=jpeg(open_fit(ref, 1920)),
-            before=jpeg(open_fit(previous / shot, 1440)),
+            before=jpeg(open_fit(previous / shot, 1920 if os.environ.get("HELIX") == "1" else 1440)),
             after=jpeg(open_fit(current / shot, 1920)),
             heat=jpeg(heat),
             stats=stats,
@@ -108,5 +108,13 @@ if os.environ.get("CINEMATIC") == "1":
             "Camera matches are approximate.",
             "Camera angles and winding differ across versions.",
         )
+    )
+if os.environ.get("HELIX") == "1":
+    html = (
+        html.replace("WebGL2 · Cinematic+", "Cinematic+ · revised")
+        .replace("Previous Photo", "Previous Cinematic+")
+        .replace("WebGL2 · Photo", "Cinematic+ · before")
+        .replace("Camera angles and winding differ across versions.",
+                 "Camera angles differ across versions. Both use the same winding.")
     )
 dest.write_text(html.replace("=DATA", "= " + json.dumps(data)))

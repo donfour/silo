@@ -14,7 +14,7 @@ vec3 opalLamp(vec3 p, vec3 N, vec3 V, float depth, float low) {
  float a=round(theta*5.729578)*.1745329252;
  if(small) a=round(theta/PI)*PI+(mod(theta,PI)<PI/6.?.39444441:.65275314);
  if(west)a=round(theta/PI)*PI-.63879;
- vec2 delta=p.xy-(west?15.73:small?16.11:14.46)*vec2(cos(a),sin(a));
+ vec2 delta=p.xy-(west?14.89:small?16.11:14.46)*vec2(cos(a),sin(a));
  vec2 circuit=vec2(mod(round(a*5.729578),36.),round(p.z/H));
  float h=(p.z-H*circuit.y-(west?.12:0.))/(small?1.:.825);
  float service=serial(circuit+7.631);
@@ -42,7 +42,16 @@ vec3 opalLamp(vec3 p, vec3 N, vec3 V, float depth, float low) {
  float uneven=.89+.14*sin(phi*6.283+.76)+.093*(seep-.5);
  float energy=mix(1.08,1.73,service)*(.79+.43*serial(key+4.1))*circuitOutput(circuit);
  if(service<.06)energy*=.78;
- if(west)energy*=.71;
+ if(west){
+    energy*=.67;
+    float leak=exp(-sq((fract(phi)-.102)*13.))*(.37+.68*seep);
+    oxide+=.76*leak*smoothstep(-.25,.15,h+.12*flow);
+ }
+ // A narrow bright bore under the pane, softened by the opal glass.
+ energy*=(.78+.39*exp(-10.*(fract(phi)-.54)*(fract(phi)-.54)))*(.86+.16*edge);
+ energy*=.94+.71*(age-.5);
+ energy*=1.+.29*low*exp(-sq((abs(h)-.18)*9.));
+ oxide=clamp(oxide+.74*(1.-smoothstep(.0,.14,seal))*smoothstep(.37,.64,seep)*(.41+.68*age),0.,1.);
  energy*=.73+.52*smoothstep(.12,.77,age);
  vec3 illuminated=milk*scatter*uneven*energy*(1.18-.36*dirt)*mix(vec3(1.),vec3(.27,.182,.103),oxide);
  return illuminated*mix(1.,1.45,low)*(1.+2.16*smoothstep(13.,78.,depth));

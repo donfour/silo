@@ -1,3 +1,4 @@
+import { section, sectionGLSL } from './cinematic/section.js'
 import { studies as newStudies } from './cinematic/studies.js'
 import { parts, typeOnBoard, setBack, circuitOutput } from './cinematic/modules.js'
 import TRANSPORT from './cinematic/transport.glsl?raw'
@@ -343,7 +344,10 @@ void main(){
  c+=haze*vec3(.145,.117,.087);
  c=mix(c,vec3(dot(c,vec3(.21,.71,.08))),.071);
  // Keep a restrained grain floor in shadows after accumulation.
- result=temporal(c+(dust-.5)*.034,z);
+ vec3 seed=fract(gl_FragCoord.xyx*vec3(.1031,.103,.0973));
+ seed+=dot(seed,seed.yzx+33.33);
+ float silver=fract((seed.x+seed.y)*seed.z);
+ result=temporal(c+(silver-.5)*.024,z);
 #else
  result=temporal(c+(dust-.5)*.017,z);
 #endif
@@ -564,7 +568,8 @@ void main(){
         const t = ((j % 3) * Math.PI * 2) / 9
         const a = (k * Math.PI * 2) / 3 + t + (j >= 3 ? Math.PI : 0)
         const z = k * 4.94 + 2.48 + 4.94 * Math.max(0, (t - 0.34247) / 1.40946)
-        const v = [Math.cos(a) * 4.49 - pos[0], Math.sin(a) * 4.49 - pos[1], z - pos[2]]
+        const lampR = cinematic && mode === 6 ? 4.49 * section.core : 4.49
+        const v = [Math.cos(a) * lampR - pos[0], Math.sin(a) * lampR - pos[1], z - pos[2]]
         const d = dot(v, v)
         lights.push([d, dot(v, side), dot(v, sky), dot(v, fwd)])
       }
@@ -1362,13 +1367,17 @@ void main(){
  if((p.w==3.||p.w==4.)&&rawP.x>7.4&&rawP.x<17.47&&abs(rawP.y)>1.674&&abs(rawP.y)<3.41&&rawP.z>=-.485&&rawP.z<.003){
   rawP.y-=sign(rawP.y)*.014;
  }
- ${cinematic && material ? PIERS : ''}
+ ${cinematic && material ? sectionGLSL + PIERS : ''}
  world=vec3(r*rawP.xy,rawP.z+rot.z);`,
               )
               .replace(
                 'out vec2 tc;',
                 (cinematic && material ? 'uniform bool gallery,castPier;' : '') +
                   'out vec3 local;out vec2 tc;',
+              )
+              .replace(
+                'N=vec3(r*n.xy,n.z);',
+                cinematic && material ? 'N=normalize(vec3(r*adjusted,n.z));' : 'N=vec3(r*n.xy,n.z);',
               )
               .replace('vec3 v=world-eye;', 'local=p.xyz/1300.;vec3 v=world-eye;')
               .replace(
@@ -1439,7 +1448,7 @@ void main(){
     else {
       reset(0)
       upright = true
-      walker = new Walker(cinematic)
+      walker = new Walker(cinematic && mode === 6)
       yaw = Math.PI - 0.299
       pitch = 0.063
       pos = walker.eye()
@@ -1599,9 +1608,14 @@ void main(){
       }
       for (let [offset, n, a, b, z, x, y, h] of lod.ranges) {
         let reject = false
+        // Expand the original survey bounds for the displaced slab and rail.
+        const expanded = cinematic && mode === 6
         if (!raw)
           for (let [u, v, w, t] of fr) {
-            if (u * (u < 0 ? a : x) + v * (v < 0 ? b : y) + w * (w < 0 ? z : h) + t < -0.04) {
+            if (
+              u * (u < 0 ? a : x) + v * (v < 0 ? b : y) + w * (w < 0 ? z : h) + t <
+              (expanded ? -1.42 * Math.hypot(u, v, w) : -0.04)
+            ) {
               reject = true
               break
             }
@@ -1724,7 +1738,9 @@ void main(){
           }
           if (photo && mode === 6) {
             for (const base of [0, Math.PI]) {
-              submit(d <= 3 ? risers : risers + 1, k, base, 0)
+              // The east side opens to the gallery. The service trunks
+              // and return pipes run in the opposite half of the shaft.
+              if (!cinematic || base !== 0) submit(d <= 3 ? risers : risers + 1, k, base, 0)
               if (cinematic) submit(castings + (d <= 5 ? 6 : 7), k, base - (36.6 * Math.PI) / 180, 0)
             }
             if (k === 41) submit(crown, 42, 0, 0)
@@ -2047,6 +2063,11 @@ void main(){
         }
       }
       mode = $('#quality').selectedIndex
+      if (cinematic && walker) {
+        walker.cinema = mode === 6
+        walker.move(0, 0)
+        pos = walker.eye()
+      }
       if (mode === 6) compareExtreme = true
       if (mode < 5) compareExtreme = false
       invalidateHistory()

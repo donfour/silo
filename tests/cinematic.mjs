@@ -23,6 +23,12 @@ for (let k = -4; k <= 4; k++) {
   assert.ok(y > coords[11] * c - coords[10] * s)
 }
 const w = new Walker(true)
+const stationary = w.eye()
+for (const cinematic of [true, false, true]) {
+  w.cinema = cinematic
+  w.move(0, 0)
+  assert.deepEqual(w.eye(), stationary)
+}
 w.y = 0
 const start = w.eye()
 for (let i = 0; i < 30; i++) w.advance(1 / 60, new Set(['KeyD']), Math.PI, false, -1)
@@ -55,3 +61,29 @@ for (let i = 1; i < 36; i += 2)
   }
 assert.ok(output.size > 40)
 console.log('Lamp variation and deterministic circuit levels passed.')
+
+// Press into the outside wall on both windings. The passing bays end
+// before a landing and must be reachable from either direction.
+for (const winding of [0, Math.PI]) {
+  for (const level of [-2, -1, 0, 1, 2]) {
+    const landing = (2 * Math.PI * level) / 3 + winding
+    const pad = Math.asin(3.16 / 9.41)
+    const flight = (2 * Math.PI) / 3 - 2 * pad
+    for (const f of [0.12, 0.29, 0.43, 0.65, 0.91]) {
+      const angle = landing + pad + f * flight
+      const player = new Walker(true)
+      player.level = level + Math.round(f)
+      player.x = 6 * Math.cos(angle)
+      player.y = 6 * Math.sin(angle)
+      for (let i = 0; i < 170; i++) player.move(0.018 * Math.cos(angle), 0.018 * Math.sin(angle))
+      const radius = Math.hypot(player.x, player.y)
+      assert.ok(Math.abs(player.z - (level + f) * 4.94) < 0.0001)
+      assert.ok(radius > 6.18 && radius < 7.57)
+      if (f === 0.29) {
+        const expected = level === 1 ? 7.563 : level === -2 ? 6.853 : 6.197
+        assert.ok(Math.abs(radius - expected) < 0.002)
+      }
+    }
+  }
+}
+console.log('Passing bay clearance and landing transitions passed.')

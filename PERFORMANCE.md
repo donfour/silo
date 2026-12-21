@@ -45,3 +45,28 @@ This optional route prioritizes the image over frame time. The main cameras use 
 The test computer reported Chromium 156.0.8078.79 on Debian 13, WebGL 2.0 via ANGLE and Mesa llvmpipe (LLVM 19.1.7), AMD EPYC 9V74 with a four-core quota and no hardware graphics acceleration. A short diagnostic on the seventh iteration, during concurrent captures, measured 0.15 fps at 640 × 320 with 4× MSAA across four measured frames after six warm-ups. It submitted about 1.45M triangles and 77 calls per frame, transferring 42.0 MB. This is an indication of CPU fallback cost. Desktop GPU and mobile frame rates remain unmeasured. Image capture times include synchronization and PNG encoding.
 
 See [the capture commands](scripts/cinematic/README.md) to reproduce the camera tests or run the in-browser benchmark on a graphics device. Photo, Ultra, Extreme and the original city remain available.
+
+
+## User measurement before the helix revision
+
+Apple GPU, Cinematic+, 1600 × 800, 4× MSAA, 150 frames per camera. The device model and browser version were not supplied. These are the user's measurements of the earlier build. The current pass changes mesh placement and fragment shading and needs a fresh hardware run for a valid comparison.
+
+| Camera | FPS | Mean ms | p95 ms |
+| --- | ---: | ---: | ---: |
+| East 42 | 34.3 | 29.0 | 31.0 |
+| Gallery | 27.3 | 37.0 | 40.0 |
+| Shaft | 24.4 | 41.0 | 43.0 |
+| Crossing | 36.1 | 28.0 | 30.0 |
+| Deep shaft | 22.7 | 44.0 | 46.0 |
+
+## Helix revision capture workload
+
+Chromium under Playwright reported `ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)`. The five 1920 × 960 frames used 4× MSAA and two temporal samples. These are scene counters per submitted view. The software renderer shared CPU time with other captures, so elapsed screenshot times are omitted.
+
+| Camera | Draws | Triangles |
+| --- | ---: | ---: |
+| East 42 | 97 | 1,684,704 |
+| Gallery | 108 | 2,130,681 |
+| Shaft | 355 | 3,429,271 |
+| Crossing | 86 | 1,427,382 |
+| Deep shaft | 399 | 3,667,850 |

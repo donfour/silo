@@ -653,6 +653,34 @@ void main(){
 #endif
  // CINEMATIC_TRANSPORT
  if(m<14)c=mix(c,mix(c,dot(c,vec3(.3,.56,.14))*vec3(1.,.847,.693),.83)*.85,deep);
+#ifdef CINEMA
+ if(gallery && deep>.001 && m<14 && r>16.75){
+   // Cool light leaking from an open service bay onto one side of a
+   // slab. Adjacent bays remain occluded by the concrete blades.
+   float theta=atan(world.y,world.x);
+   float z=mod(world.z+.92,H)-.92;
+   float circuit=pow(max(0.,cos(3.*theta+1.53)),6.);
+   float envelope=exp(-sq((r-17.88)*.86)-sq((z+.38)*1.96));
+   float power=.21+.91*serial(bayId(world,18.,.21));
+   c*=1.-.56*deep;
+   c+=deep*vec3(.136,.174,.201)*circuit*envelope*power*(.41+.59*ao);
+ }
+ if(m==15||m==17)c*=mix(1.,1.23,deep);
+ if(m==16)c*=mix(1.,1.12,deep)*(1.+1.4*smoothstep(24.,58.,d));
+ if(gallery && m<14 && r>18.)c*=.76;
+ if(deep>.0 && !gallery && r<4.5 && m<13)c*=1.-.59*deep;
+ if(deep>.0 && m<14)c*=1.-.09*deep;
+ if(!gallery && m==14)c*=1.18;
+ if(!gallery && m<14 && r<4.5 && deep>0.)c+=vec3(.019,.014,.011)*deep*ao;
+ if(m==17||m==15)c*=(.9+.47*deep)*(1.-.25*smoothstep(32.,84.,d));
+ if(gallery && m<13)c*=1.-.23*deep;
+ if(gallery && r>17.32 && m<13){
+    float under=abs(mod(world.z+.66+H*.5,H)-H*.5);
+    float bank=pow(.5+.5*cos(3.*atan(world.y,world.x)+.9),4.);
+    c+=vec3(.072,.096,.117)*exp(-sq(under*2.26))*bank*deep*(.32+.68*ao);
+ }
+ if(m==16)c*=.97+deep*(.19+.53*smoothstep(18.,42.,d));
+#endif
  vec3 fogColor=amber?vec3(.107,.087,.069):vec3(.070,.121,.18);
 #ifdef PHOTO
  fogColor=mix(vec3(.059,.113,.143),vec3(.056,.049,.044),deep);
@@ -663,7 +691,11 @@ void main(){
 #endif
  float fog=1.-exp(-max(0.,d-1.6)*(amber?.0108:.0087)*(1.+.11*abs(view.z)));
 #ifdef PHOTO
+ #ifdef CINEMA
+ fog=1.-exp(-max(0.,d-1.3)*mix(.0151,.0094,deep));
+#else
  fog=1.-exp(-max(0.,d-1.3)*mix(.0172,.0106,deep));
+#endif
  // Air light around the high return gallery, with a cool leaking strip along the perimeter.
  fogColor+=smoothstep(42.,110.,d)*vec3(.006,.005,.004)*deep;
 #endif

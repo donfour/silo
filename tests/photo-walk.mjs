@@ -40,9 +40,9 @@ for (const dir of [1, -1]) {
 
 const rail = new Walker(cinematic)
 for (let i = 0; i < 450; i++) rail.move(0, 0.02)
-close(rail.y, cinematic ? 0.831 : 1.18)
+close(rail.y, cinematic ? 0.599637 : 1.18)
 for (let i = 0; i < 275; i++) rail.move(0, -0.02)
-close(rail.y, cinematic ? -0.831 : -1.18)
+close(rail.y, cinematic ? -0.599637 : -1.18)
 const run = (hz) => {
   const w = new Walker(cinematic)
   const keys = new Set(['KeyW'])
