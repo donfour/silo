@@ -2,7 +2,13 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { gunzipSync } from 'node:zlib'
 import sharp from 'sharp'
-import { mobileProfile, astcLevels, materialArray } from '../src/ultra/mobile.js'
+import {
+  appleMobile,
+  benchmarkMarker,
+  mobileProfile,
+  astcLevels,
+  materialArray,
+} from '../src/ultra/mobile.js'
 
 const desktop = {
   userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
@@ -15,6 +21,10 @@ const iphone = {
   maxTouchPoints: 5,
 }
 const check = (nav, params = '') => mobileProfile(new URLSearchParams(params), nav)
+assert.equal(appleMobile(iphone), true)
+assert.equal(appleMobile({ ...desktop, maxTouchPoints: 5 }), true)
+assert.equal(appleMobile(desktop), false)
+assert.equal(appleMobile({ userAgent: 'Android', platform: 'Linux', maxTouchPoints: 5 }), false)
 assert.equal(check(iphone), true)
 assert.equal(check({ ...desktop, maxTouchPoints: 5 }), true)
 assert.equal(check(desktop), false)
@@ -87,3 +97,43 @@ assert.equal(released, 1)
 console.log(
   'Mobile detection, fallback maps, KTX mip chains, height bytes and interrupted upload passed.',
 )
+
+// Simulate an OS reload that preserved only the origin's durable storage.
+function store() {
+  const values = new Map()
+  return {
+    setItem: (k, v) => values.set(k, v),
+    getItem: (k) => values.get(k) ?? null,
+    removeItem: (k) => values.delete(k),
+  }
+}
+const durable = store()
+globalThis.window = { sessionStorage: store(), localStorage: durable }
+const progress = 'Shaft · 20/60\nEast 42 40 fps'
+benchmarkMarker(progress)
+window.sessionStorage = store()
+assert.equal(benchmarkMarker(), progress)
+benchmarkMarker(null)
+assert.equal(benchmarkMarker(), null)
+const key = 'deepwell:mobile:benchmark:v1'
+durable.setItem(key, JSON.stringify({ view: progress, time: Date.now() - 601000 }))
+assert.equal(benchmarkMarker(), null)
+assert.equal(durable.getItem(key), null)
+window.sessionStorage.setItem(key, 'incomplete')
+assert.equal(benchmarkMarker(), null)
+Object.defineProperty(window, 'sessionStorage', {
+  get() {
+    throw Error('blocked')
+  },
+})
+benchmarkMarker(progress)
+assert.equal(benchmarkMarker(), progress)
+Object.defineProperty(window, 'localStorage', {
+  get() {
+    throw Error('blocked')
+  },
+})
+benchmarkMarker(null)
+assert.equal(benchmarkMarker(), null)
+delete globalThis.window
+console.log('iOS detection, interrupted benchmark recovery, expiry and private storage passed.')

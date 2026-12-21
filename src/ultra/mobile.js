@@ -1,13 +1,14 @@
+export function appleMobile(nav) {
+  return (
+    /iPhone|iPod|iPad/.test(nav.userAgent) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1)
+  )
+}
+
 // Keep desktop and phone resources independent. In particular a touchscreen
 // laptop or a narrow desktop window must still get the original materials.
 export function mobileProfile(query, nav) {
   if (query.get('mobile') === '0') return false
-  return (
-    query.has('mobile') ||
-    query.has('safe') ||
-    /iPhone|iPod|iPad|Android/.test(nav.userAgent) ||
-    (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1)
-  )
+  return query.has('mobile') || query.has('safe') || /Android/.test(nav.userAgent) || appleMobile(nav)
 }
 
 // The packer emits little-endian KTX1, one ASTC 4x4 face per layer. Validate
@@ -74,18 +75,24 @@ export async function materialArray(gl, extension, source, size, configure) {
   }
 }
 
-// A WebContent process termination may give us no JS event. Retain only the
-// last active shot so the next visit in this tab can offer a lighter retry.
+// WebKit can terminate the page without firing a context loss event.
+// Preserve the short progress report in this tab and, for ten minutes,
+// independently of the tab. Storage may be denied in private browsing.
 export function benchmarkMarker(view) {
-  try {
-    const key = 'deepwell:mobile:benchmark:v1'
-    if (view === undefined) {
-      const state = JSON.parse(sessionStorage.getItem(key))
-      if (state && Date.now() - state.time < 10 * 60 * 1000) return state.view
-    } else if (view === null) sessionStorage.removeItem(key)
-    else sessionStorage.setItem(key, JSON.stringify({ view, time: Date.now() }))
-  } catch {
-    /* Storage may be unavailable in private tabs. */
+  const key = 'deepwell:mobile:benchmark:v1'
+  for (const name of ['sessionStorage', 'localStorage']) {
+    try {
+      const storage = window[name]
+      if (view === undefined) {
+        const state = JSON.parse(storage.getItem(key))
+        if (typeof state?.view === 'string' && Date.now() - state.time < 10 * 60 * 1000)
+          return state.view
+        if (state) storage.removeItem(key)
+      } else if (view === null) storage.removeItem(key)
+      else storage.setItem(key, JSON.stringify({ view, time: Date.now() }))
+    } catch {
+      // Try the other store if the browser denied this one.
+    }
   }
   return null
 }

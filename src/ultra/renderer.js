@@ -1,4 +1,4 @@
-import { materialArray, benchmarkMarker } from './mobile.js'
+import { appleMobile, materialArray, benchmarkMarker } from './mobile.js'
 import { sectionBaker, partition, visibility } from './cinematic/sections.js'
 import { section, sectionGLSL } from './cinematic/section.js'
 import { studies as newStudies } from './cinematic/studies.js'
@@ -1339,6 +1339,9 @@ void main(){
     cinematic = opt.has('cinematic'),
     photo = cinematic || opt.has('photo'),
     printDefines = photo ? '\n#define PHOTO' + (cinematic ? '\n#define CINEMA' : '') : ''
+  const ios = mobile && (appleMobile(navigator) || opt.get('mobile') === 'ios')
+  const iosCinema = ios && cinematic
+  const sweepFrames = ios && !opt.has('longTest') ? 60 : 150
   const interrupted = mobile && !qa ? benchmarkMarker() : null
   const safe = mobile && (opt.has('safe') || !!interrupted)
   let targetBuilds = 0
@@ -1551,7 +1554,7 @@ void main(){
     pos = cams[i].slice(0, 3)
     yaw = 0
     pitch = 0
-    $('#view').selectedIndex = i
+    if (cut) $('#view').selectedIndex = i
   }
   function basis() {
     if (upright) {
@@ -1641,6 +1644,9 @@ void main(){
     let planes = [fwd, add(fwd, side, sx), add(fwd, side, -sx), add(fwd, sky, sy), add(fwd, sky, -sy)]
     const expanded = cinematic && mode === 6
     const margins = planes.map((v) => (expanded ? -1.42 * Math.hypot(...v) : -0.04))
+    // Tile-based GPUs also store projected geometry per frame. Keep the
+    // entire shaft, using the existing lighter meshes for distant floors.
+    const compact = iosCinema && mode === 6
     const optimized = cache && mode === 6
     const clips = optimized
       ? planes.map((v, i) => {
@@ -1808,9 +1814,13 @@ void main(){
               else if (d >= 3) q = 2
               if (d === 1 && Math.abs(fwd[2]) < 0.65) q = facing ? 1 : 2
             }
+            if (compact && d > 0) {
+              const distant = d === 1 ? 1 : d === 2 ? 2 : d <= 5 ? 3 : 4
+              q = q === 6 ? distant : Math.max(q, distant)
+            }
             submit(0, k, a, q)
             if (cinematic && mode === 6) {
-              if (d <= 3) submit(castings, k, a, 0)
+              if (d <= (compact ? 1 : 3)) submit(castings, k, a, 0)
               if (d <= 14 && k * 4.94 > pos[2] + 0.25)
                 submit(castings + 1 + (Math.abs(k * 3 + Math.round(a / Math.PI)) % 2), k, a, 0)
             }
@@ -1845,7 +1855,8 @@ void main(){
               // The east side opens to the gallery. The service trunks
               // and return pipes run in the opposite half of the shaft.
               if (!cinematic || base !== 0) submit(d <= 3 ? risers : risers + 1, k, base, 0)
-              if (cinematic) submit(castings + (d <= 5 ? 6 : 7), k, base - (36.6 * Math.PI) / 180, 0)
+              if (cinematic)
+                submit(castings + (d <= (compact ? 2 : 5) ? 6 : 7), k, base - (36.6 * Math.PI) / 180, 0)
             }
             if (k === 41) submit(crown, 42, 0, 0)
             if (k === -78) submit(crown + 1, -78, 0, 0)
@@ -1854,7 +1865,8 @@ void main(){
             else if (d >= 5) l = 3
             else if (d >= 3) l = 2
             else if (d > 0) l = d === 1 ? 1 : 2
-            if (cinematic) l = d <= 4 ? 6 : d <= 9 ? 0 : d <= 16 ? 1 : d <= 25 ? 2 : 3
+            if (compact) l = d === 0 ? 6 : d === 1 ? 1 : d <= 3 ? 2 : d <= 9 ? 3 : 4
+            else if (cinematic) l = d <= 4 ? 6 : d <= 9 ? 0 : d <= 16 ? 1 : d <= 25 ? 2 : 3
             if (d <= 2 && (cinematic || Math.abs(k) > 4)) {
               const label = String(42 - k)
               submit(legend, k, ang, 0)
@@ -2130,8 +2142,8 @@ void main(){
     }
     gl.enable(gl.DEPTH_TEST)
     gl.depthFunc(gl.LEQUAL)
-    if (safe) {
-      $('#res').value = 1280
+    if (safe || iosCinema) {
+      $('#res').value = iosCinema ? (safe ? 960 : 1280) : 1280
       $('#ms').checked = false
     }
     resize(qa ? 640 : $('#res').value)
@@ -2194,10 +2206,17 @@ void main(){
     }
     $('main').hidden = false
     if (software) stat.textContent = 'Software graphics detected'
+    if (ios) {
+      stat.textContent = 'iOS · Test all views runs ' + sweepFrames + ' frames per view in short bursts.'
+    }
     if (safe) {
       stat.textContent =
-        (interrupted ? 'Previous test interrupted at ' + interrupted + '. ' : '') +
-        'Recovery settings · 1280 × 640 · MSAA off'
+        (interrupted ? 'Previous test interrupted at ' + interrupted + '\n' : '') +
+        'Recovery settings · ' +
+        canvas.width +
+        ' × ' +
+        canvas.height +
+        ' · MSAA off'
     }
     if (loadError) stat.textContent = loadError
     for (const e of document.querySelectorAll('select,#native,#ms'))
@@ -2318,7 +2337,14 @@ void main(){
       $('#timing').hidden = false
       function caption(msg) {
         $('#timing').textContent = msg + (mobile ? '  ·  Tap to stop' : '  ·  Esc to stop')
-        if (mobile) benchmarkMarker(msg)
+        if (!mobile) return
+        const settings = label({
+          preset: presetNames[initial[0]],
+          width: initial[1],
+          height: initial[1] / 2,
+          samples: $('#ms').checked ? MS : 0,
+        })
+        benchmarkMarker(all ? [msg, settings, ...results.map(line)].join('\n') : msg)
       }
       function line(r) {
         return (
@@ -2385,13 +2411,28 @@ void main(){
       try {
         if (all) {
           for (let i = 0; i < cams.length; i++) {
-            caption(i + 1 + ' / ' + cams.length + ' · ' + names[i])
-            results.push(await window.benchLive(i, ...initial, 150))
+            const title = i + 1 + ' / ' + cams.length + ' · ' + names[i]
+            const progress = (count) => caption(title + ' · ' + count + '/' + sweepFrames)
+            caption(title)
+            const view = await window.benchLive(i, ...initial, sweepFrames, ios ? progress : null)
+            results.push(view)
+            if (ios && i + 1 < cams.length) {
+              caption(title + ' finished')
+              await rest(500)
+            }
           }
           const memory = window.trial.memory
           window.lastBench = { renderer, results, goal: 60, all: true, memory }
           stat.textContent =
-            label(results[0]) + ' · 150 frames each\n' + results.map(line).join('\n') + '\n' + renderer
+            label(results[0]) +
+            ' · ' +
+            results[0].frames +
+            ' frames each' +
+            (ios ? ' · paced' : '') +
+            '\n' +
+            results.map(line).join('\n') +
+            '\n' +
+            renderer
           if (mobile) {
             const maps = ['WebP', 'ASTC + WebP', 'ASTC'][memory.compressed.length]
             stat.textContent +=
@@ -2401,7 +2442,7 @@ void main(){
         }
         for (let [q, w] of choices) {
           // Do not probe desktop resolutions on a constrained device.
-          if (target && mobile && w > (safe ? 1280 : 1600)) continue
+          if (target && mobile && w > (iosCinema ? (safe ? 960 : 1280) : safe ? 1280 : 1600)) continue
           caption(names[mark] + ' · ' + presetNames[q] + ' · ' + w + ' px')
           $('#res').value = w
           stat.textContent =
@@ -2449,6 +2490,9 @@ void main(){
           renderer
       } catch (e) {
         stat.textContent = e.message
+        if (mobile && all && results.length) {
+          stat.textContent += '\n' + label(results[0]) + '\n' + results.map(line).join('\n')
+        }
         if (!abortTest) console.error(e)
         $('#res').value = initial[1]
         $('#quality').selectedIndex = initial[0]
@@ -2561,7 +2605,14 @@ void main(){
     requestAnimationFrame(step)
   }
 
-  window.benchLive = async (view, q, width, n) => {
+  // A completed block has no outstanding iOS GPU work. Leave the page
+  // responsive to touch and keep recovery writes outside measured intervals.
+  async function rest(ms) {
+    await new Promise((resolve) => setTimeout(resolve, ms))
+    if (abortTest) throw Error('Benchmark stopped')
+    await wait()
+  }
+  window.benchLive = async (view, q, width, n, progress) => {
     const managed = busy
     setup(view, q, width)
     busy = true
@@ -2569,7 +2620,6 @@ void main(){
       cpu = [],
       tris = 0,
       dc = 0,
-      start,
       prev
     // Sample GPU time independently of requestAnimationFrame cadence where the browser allows it.
     let timer = gl.getExtension('EXT_disjoint_timer_query_webgl2'),
@@ -2591,16 +2641,18 @@ void main(){
         gl.deleteQuery(q)
       }
     }
-    // Bound mobile work in flight without a synchronous readback per frame.
-    // Yield while the oldest of three submissions is still pending.
+    // Limit iOS to one outstanding frame, including warmup. Poll without
+    // blocking WebKit's main thread or forcing a pixel transfer to the CPU.
     const fences = []
     async function present() {
       if (mobile) {
         const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
-        if (fence) fences.push(fence)
+        if (!fence) throw Error('Unable to synchronize graphics. Retry with lower settings.')
+        fences.push(fence)
+        if (ios) gl.flush()
       }
       await wait()
-      if (fences.length < 3) return
+      if (fences.length < (ios ? 1 : 3)) return
       const oldest = fences[0]
       for (let n = 0; ; n++) {
         const status = gl.clientWaitSync(oldest, 0, 0)
@@ -2629,9 +2681,10 @@ void main(){
         frame(i)
         if (mobile) await present()
       }
-      sync()
+      if (!ios) sync()
+      else if (gl.getError() !== gl.NO_ERROR) throw Error('WebGL warmup failed')
       await wait()
-      start = prev = performance.now()
+      prev = performance.now()
       for (let i = 0; i < n; i++) {
         if (abortTest) throw Error('Benchmark stopped')
         let query = timer && i % 8 === 0 ? gl.createQuery() : null
@@ -2647,11 +2700,18 @@ void main(){
         tris += tri
         dc += calls
         await present()
-        if (i === n - 1) sync()
+        if (i === n - 1 && !ios) sync()
         let now = performance.now()
         t.push(now - prev)
         prev = now
+        if (progress && i + 1 < n && (i + 1) % 20 === 0) {
+          if (gl.getError() !== gl.NO_ERROR) throw Error('WebGL rendering failed')
+          progress(i + 1)
+          await rest(200)
+          prev = performance.now()
+        }
       }
+      if (ios && gl.getError() !== gl.NO_ERROR) throw Error('WebGL rendering failed')
       let ans = {
         preset: raw ? 'Original' : presetNames[q],
         shot: view,

@@ -12,9 +12,11 @@ Use **WASD** to move and drag to look. Double-click to lock the mouse and press 
 
 [Performance notes and comparison instructions](PERFORMANCE.md#cinematic-performance-pass) · [Uncached comparison](https://donfour.github.io/silo/?cinematic&uncached) · [Locked visual release](https://github.com/donfour/silo/tree/cinematic-helix-v1)
 
-**iPhone and Android** · [Open Cinematic+ with controls](https://donfour.github.io/silo/?cinematic&controls) and tap **Test all views**. This runs 150 moving frames in each of five views. Tap the progress label to stop. The final line shows the texture format and estimated graphics memory. Phones start at 1600 × 800 with up to 4× MSAA and load a smaller set of material maps. Desktop retains the original textures and quality settings.
+**iPhone and iPad** · [Open Cinematic+ with controls](https://donfour.github.io/silo/?cinematic&controls) and tap **Test all views**. The iOS default is 1280 × 640 with temporal anti-aliasing and MSAA off. The benchmark runs 60 moving frames per view in short bursts. The brief pauses are intentional. Tap the progress label to stop. Use the [long test](https://donfour.github.io/silo/?cinematic&controls&longTest) for 150 frames per view.
 
-If a run is interrupted, reopening the page in the same tab within ten minutes can restore the last camera name and start with lower memory use. This depends on the tab keeping its session storage. The [recovery link](https://donfour.github.io/silo/?cinematic&safe&controls) also starts Cinematic+ at 1280 × 640 with temporal anti-aliasing and MSAA off. See [mobile memory and tests](PERFORMANCE.md#cinematic-mobile-memory).
+If a run is interrupted, reopening the viewer within ten minutes can show the last checkpoint and completed results. This requires browser storage. The [recovery link](https://donfour.github.io/silo/?cinematic&safe&controls) starts Cinematic+ at 960 × 480 on iOS. The mobile results include the texture format and estimated graphics memory.
+
+**Desktop and Android** keep their previous defaults and 150 frames per view. Android starts at 1600 × 800 with up to 4× MSAA. See [mobile memory and tests](PERFORMANCE.md#cinematic-mobile-memory).
 
 The revised staircase opens into a wider passing bay every third level. Two narrower bridges connect each landing to the outer gallery. Moving through the shaft reveals the backs of the fixtures, the crossbeams, the stair underside and the changing mix of warm and cool light.
 

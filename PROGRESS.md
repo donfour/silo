@@ -103,3 +103,9 @@ The automated checks cover both submission paths, conservative clipping and navi
 Reduced mobile graphics storage with precomputed ASTC arrays, smaller WebP fallbacks, shared material layers, sequential uploads and single-channel relief. Added benchmark cancellation on touch, bounded GPU submissions and a lower-memory retry after an interruption. The phone default keeps the 1600 × 800 output and up to 4× MSAA. All five full-quality desktop regression images matched the previous release exactly.
 
 See [memory accounting and QA](PERFORMANCE.md#cinematic-mobile-memory) for estimates and tests. The remaining hardware check is a full Cinematic+ **Test all views** on an iPhone 17. If the OS still terminates the tab, collect the last view, graphics line or recovery notice and the Safari termination log to distinguish memory pressure from a graphics reset.
+
+## iPhone 17 follow-up
+
+The first mobile texture revision still reloaded on the user's phone. Added iOS defaults for Cinematic+ at 1280 × 640 with TAA, reduced distant geometry, limited the benchmark to one outstanding GPU frame and split each camera into three 20-frame intervals. The optional long test keeps 150 frames per view. Completed results and the active camera are recoverable from browser storage after a reload. Desktop and Android keep their existing defaults.
+
+The [verification notes](PERFORMANCE.md#verification-for-the-ios-revision) cover image checks, forced reload testing and remaining device limitations. The [M3 Pro data](PERFORMANCE.md#macbook-pro-measurements-after-the-performance-pass) now include the 1920 × 960 run. A full run on a physical iPhone 17 is still needed. If a reload persists, capture the interrupted camera, checkpoint and settings from the recovery screen.

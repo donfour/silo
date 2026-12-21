@@ -151,7 +151,19 @@ The user ran Cinematic+ at 1600 × 800, 4× MSAA and 150 frames per view on an A
 | Crossing | 90.4 | 10.9 | 12.0 | 17.1 |
 | Deep shaft | 52.1 | 19.1 | 20.4 | 32.2 |
 
-The iPhone 17 completed a single 120-frame Ultra check at 60 fps, 17 ms median and 18 ms p95 at the same resolution and MSAA. The five-view Cinematic+ run reloaded before completion. Memory pressure is plausible. Identifying the cause would require a device termination log or a trace of Safari on the phone.
+The same M3 Pro ran a second test at **1920 × 960**, 4× MSAA, 150 frames per camera with the same ANGLE Metal renderer.
+
+| View | FPS | Median ms | p95 ms | GPU median ms |
+| --- | ---: | ---: | ---: | ---: |
+| East 42 | 57.7 | 17.2 | 19.2 | 29.1 |
+| Gallery | 48.5 | 20.5 | 22.6 | 34.6 |
+| Shaft | 46.2 | 21.5 | 23.7 | 35.6 |
+| Crossing | 71.6 | 13.8 | 15.4 | 22.0 |
+| Deep shaft | 41.9 | 23.8 | 25.8 | 41.3 |
+
+This resolution adds 44% more pixels. Across the same 750 measured frames, throughput fell from approximately 64.2 to 51.3 fps (harmonic means of the reported rates). The two runs used different resolutions. The comparison cannot isolate a version change.
+
+The iPhone 17 completed a single 120-frame Ultra check at 60 fps, 17 ms median and 18 ms p95 at 1600 × 800 with 4× MSAA. The five-view Cinematic+ run reloaded before completion. Memory pressure is plausible. Identifying the cause would require a device termination log or a trace of Safari on the phone.
 
 ## Cinematic+ mobile memory
 
@@ -162,12 +174,32 @@ At 1600 × 800 with 4× MSAA the mobile ASTC path reduces estimated graphics all
 | Original assets, also current desktop at the same settings | 705.2 | 63.8 | 89.0 | 858.0 |
 | Mobile with ASTC | 120.8 | 63.8 | 89.0 | 273.6 |
 | Mobile WebP fallback | 204.7 | 63.8 | 89.0 | 357.5 |
-| Recovery, 1280 × 640 with TAA, ASTC | 120.8 | 63.8 | 17.6 | 202.3 |
-| Recovery, 1280 × 640 with TAA, WebP | 204.7 | 63.8 | 17.6 | 286.1 |
+| iOS default, 1280 × 640 with TAA, ASTC | 120.8 | 63.8 | 17.6 | 202.3 |
+| iOS default, 1280 × 640 with TAA, WebP | 204.7 | 63.8 | 17.6 | 286.1 |
+| iOS recovery, 960 × 480 with TAA, ASTC | 120.8 | 63.8 | 9.9 | 194.5 |
+| iOS recovery, 960 × 480 with TAA, WebP | 204.7 | 63.8 | 9.9 | 278.4 |
 
-Phones share a 2048² color array between the two high quality material programs, use 1024² normals and 512² secondary maps, and upload the height field as a single channel. On supporting devices the two main arrays use native ASTC 4×4 with precomputed mipmaps. A rejected compressed array is released and replaced with compact WebPs. Uploads run one layer at a time. The desktop viewer keeps its original independent material stacks, including 4096² color maps and 2048² normals. Both paths keep the same meshes, shader effects, lighting data, reflection probes and view distances. The mobile reduction is most visible on small markings and glass at close range.
+Phones share a 2048² color array between the two high quality material programs, use 1024² normals and 512² secondary maps, and upload the height field as a single channel. On supporting devices the two main arrays use native ASTC 4×4 with precomputed mipmaps. A rejected compressed array is released and replaced with compact WebPs. Uploads run one layer at a time. The desktop viewer keeps its original independent material stacks, including 4096² color maps and 2048² normals. All paths use the same source meshes, shader effects, lighting data, reflection probes and view distances. The iOS Cinematic+ profile selects simpler versions of distant geometry earlier. The mobile reduction is most visible on small markings and glass at close range.
 
-The benchmark reuses the canvas and offscreen targets between cameras, waits on the oldest mobile GPU fence when three submissions are pending, and releases fences on exit. Automatic tuning skips widths above 1600 on phones and 1280 in recovery mode. Larger manual choices remain available and use more memory. The session marker records the current test label and timestamp locally. Completion and cancellation clear it. A surviving marker less than ten minutes old opens the controls in recovery mode. Loss of the WebGL context shows a manual recovery link.
+### iOS benchmark changes
+
+The iPhone 17 still reloaded during **Test all views** with the first mobile texture pack. No app code reloads the page during a test. Without an iOS termination log, graphics resets, process memory pressure and other browser failures remain possible. The texture estimate excludes temporary work for projected triangles on a tile-based GPU.
+
+- Cinematic+ on iOS now starts at 1280 × 640 with temporal anti-aliasing. MSAA remains selectable. At the new default, offscreen attachments shrink from 89.0 MB to 17.6 MB. The staircase and galleries use less detailed meshes away from the current floor, keeping the full shaft depth. This also applies while navigating.
+- The iOS benchmark waits for the previous GPU fence before submitting another frame. It avoids synchronous pixel reads at test boundaries. The other mobile profile retains its three-frame limit. All paths reuse the existing canvas and targets between views.
+- On iOS, **Test all views** runs six warm-up frames followed by 60 measured frames per camera. It yields for 200 ms every 20 measured frames within a view and for 500 ms between views. The report includes GPU waits but excludes these scheduled pauses. The optional `&longTest` measures 150 frames per view with the same pacing. These are short-burst measurements. They do not predict sustained frame rates during continuous play. Desktop and Android keep the original 150-frame benchmark.
+- During the test, the app writes the current view, settings and completed lines to session storage and local storage on the device. It ignores checkpoints older than ten minutes. Cancellation and success clear both stores. If a checkpoint survives a reload, controls show the previous results and a fresh test starts only on request. Browser storage may be unavailable or cleared. Explicit WebGL context loss also shows a recovery link.
+- On iOS the automatic tuner caps Cinematic+ at 1280 pixels wide, or 960 after an interruption. Manual settings remain available. Higher resolutions and MSAA increase the workload.
+
+The following are submitted triangles at each fixed camera using Playwright WebKit. The earlier mobile settings used 1600 × 800 and 4× MSAA. The revised settings use 1280 × 640 and TAA. They measure the two defaults together.
+
+| View | First mobile profile | iOS profile | Decrease |
+| --- | ---: | ---: | ---: |
+| East 42 | 1,030,193 | 773,631 | 24.9% |
+| Gallery | 1,445,804 | 713,790 | 50.6% |
+| Shaft | 2,693,487 | 1,045,362 | 61.2% |
+| Crossing | 860,417 | 332,847 | 61.3% |
+| Deep shaft | 2,931,321 | 1,178,971 | 59.8% |
 
 ### Reproducing the checks
 
@@ -185,16 +217,26 @@ With Playwright browsers installed, run these from a second shell. The first com
 ```sh
 export BASE=http://127.0.0.1:4217/
 WEBKIT=1 node tests/cinematic-mobile.mjs
-WEBKIT=1 ALLOCATION_ONLY=1 LOSE_CONTEXT=1 node tests/cinematic-mobile.mjs
+WEBKIT=1 RELOAD=1 ALLOCATION_ONLY=1 node tests/cinematic-mobile.mjs
+WEBKIT=1 LONG=1 ALLOCATION_ONLY=1 LOSE_CONTEXT=1 node tests/cinematic-mobile.mjs
 WEBP=1 RECOVER=1 ALLOCATION_ONLY=1 LOSE_CONTEXT=1 node tests/cinematic-mobile.mjs
 WIDTH=480 FRAMES=3 node tests/cinematic-mobile.mjs
 ```
 
-For manual testing use `?cinematic&controls`. Append `&mobile` to force compact assets, `&mobile=webp` to disable ASTC, `&mobile=0` to force desktop assets or `&safe` to try recovery settings. In the console, `window.trial.memory` reports the current estimates in bytes. After **Test all views**, `window.lastBench` contains the samples and graphics estimate.
+For manual testing use `?cinematic&controls`. Append `&mobile=ios` to preview the iOS settings, `&mobile` to force compact assets, `&mobile=webp` to disable ASTC, `&mobile=0` to force desktop assets or `&safe` to try recovery settings. In the console, `window.trial.memory` reports the current estimates in bytes. After **Test all views**, `window.lastBench` contains the samples and graphics estimate.
 
-### Verification for the mobile release
+### Verification for the first mobile release (4ed5b17)
 
 - All five Chromium desktop captures at 1920 × 960, 4× MSAA and two temporal samples matched the preceding release byte for byte, including the two shaft views. The comparison used ANGLE and Mesa llvmpipe on Linux.
 - Playwright WebKit rendered all five mobile camera positions individually at 1600 × 800 with 4× MSAA and the two ASTC arrays. Three reviewers compared the Crossing and Deep shaft images against production stills. They distinguished the renders from the stills. The glass wear, bridge finishes and repeated shadow patterns remain visible limitations.
 - After a rendered startup, the allocation test skipped raster commands for 150 steps in each of the five views. WebKit at 1600 × 800 and Chromium with forced WebP recovery at 1280 × 640 both kept one target set. Neither made extra canvas dimension writes or created additional tracked textures, buffers, framebuffers, renderbuffers or vertex arrays. Both reached three pending fences and finished with zero. Both showed the recovery link after forced WebGL context loss.
-- These tests used software graphics and a mobile browser configuration. A real iPhone 17 run with all 750 moving frames remains the hardware acceptance test. A WebKit renderer string of “Apple GPU” under emulation does not identify the test computer's hardware.
+- These tests used software graphics and a mobile browser configuration. On the actual iPhone 17, the test still reloaded. A WebKit renderer string of “Apple GPU” under emulation does not identify the test computer's hardware.
+
+### Verification for the iOS revision
+
+The test computer uses Linux with software graphics. The iPhone viewport and browser profile exercise the iOS code path. They cannot reproduce an iPhone's process limits, Apple GPU driver or thermal behavior.
+
+- Inspected all five WebKit views at 1280 × 640 with TAA. Three blind reviewers compared the first frames of Crossing and Deep shaft with the production stills. Each distinguished the render from the still in both pairs. None found a clear mesh hole or missing surface. Fine rail and lamp edges showed aliasing, and distant lights lost detail. The five-sample captures reduced jagged edges while stationary.
+- The WebKit interruption test forced a reload during Gallery after a rendered startup and simulated loss of the tab's session storage. The viewer displayed the previous East 42 result and opened at 960 × 480. Tapping the progress button stopped the next test and cleared the marker. This test skipped raster commands during the sweep to isolate the recovery logic.
+- The optional 150-frame mode passed all 750 allocation steps in WebKit. It skipped raster calls after startup, checked 35 intermediate checkpoints, held at most one GPU fence and retained a single set of render targets. A simulated context loss exposed the manual recovery link.
+- The desktop Deep shaft capture at 1920 × 960, 4× MSAA and two temporal samples matched the previous release byte for byte under Chromium with Mesa llvmpipe.

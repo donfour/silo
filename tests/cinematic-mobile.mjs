@@ -8,11 +8,13 @@ const {
   WK,
   CHROMIUM,
   WEBKIT,
-  FRAMES = '150',
+  LONG,
+  FRAMES = LONG ? '150' : '60',
   LOSE_CONTEXT,
-  WIDTH = '1600',
+  WIDTH = '1280',
   ALLOCATION_ONLY,
   RECOVER,
+  RELOAD,
   WEBP,
 } = process.env
 const browser = WEBKIT
@@ -39,10 +41,13 @@ try {
     files.push(new URL(r.url()).pathname)
   })
   page.on('console', (m) => {
-    if (m.type() === 'error' || m.type() === 'warning') console.log(m.text())
+    if (m.text().startsWith('checked') || m.type() === 'error' || m.type() === 'warning')
+      console.log(m.text())
   })
   await page.addInitScript(
-    ({ recover, webp }) => {
+    ({ recover, webp, reload }) => {
+      // Simulate loss of the old tab's storage on process restart.
+      if (reload) sessionStorage.removeItem('deepwell:mobile:benchmark:v1')
       const gl = WebGL2RenderingContext.prototype
       window.resources = { created: 0, canvasWrites: 0, fences: 0, peak: 0, lost: false }
       const r = window.resources
@@ -83,9 +88,9 @@ try {
         }
       }
     },
-    { recover: !!RECOVER, webp: !!WEBP },
+    { recover: !!RECOVER, webp: !!WEBP, reload: !!RELOAD },
   )
-  await page.goto(BASE + '?cinematic&controls')
+  await page.goto(BASE + '?cinematic&controls' + (LONG ? '&longTest' : ''))
   await page.waitForFunction(() => window.trial || window.failed)
   const start = await page.evaluate(() => {
     if (window.failed) throw Error(window.failed)
@@ -100,17 +105,18 @@ try {
   assert.equal(start.pose.mode, 6)
   assert.equal(start.memory.mobile, true)
   assert.equal(start.memory.safe, !!RECOVER)
-  assert.equal(start.width, RECOVER ? 1280 : 1600)
+  assert.equal(start.width, RECOVER ? 960 : 1280)
+  assert.equal(start.ms, false)
   if (WEBP) assert.equal(start.memory.compressed.length, 0)
-  assert.ok(start.memory.total < (start.memory.compressed.length === 2 ? 280 : 365) * 1e6)
+  assert.ok(start.memory.total < (start.memory.compressed.length === 2 ? 210 : 290) * 1e6)
   assert.ok(!files.some((name) => /\/hd[0-3]-/.test(name)))
   if (RECOVER) {
     assert.equal(start.ms, false)
     assert.match(await page.locator('#stat').innerText(), /interrupted at Shaft/)
   }
-  const width = RECOVER ? 1280 : Number(WIDTH)
+  const width = RECOVER ? 960 : Number(WIDTH)
   const before = await page.evaluate(
-    ({ frames, width, allocationOnly }) => {
+    ({ frames, width, allocationOnly, expected }) => {
       const gl = document.querySelector('canvas').getContext('webgl2')
       if (allocationOnly) {
         // This is an allocation regression test only. Never report these timings.
@@ -125,51 +131,82 @@ try {
         window.trial.picture(0, 6, width)
       }
       const bench = window.benchLive
-      window.benchLive = (i, mode, w, n) => {
-        if (n !== 150 || w !== width || mode !== 6) throw Error('Unexpected benchmark settings')
-        return bench(i, mode, w, frames)
+      window.benchLive = (i, mode, w, n, progress) => {
+        if (n !== expected || w !== width || mode !== 6) throw Error('Unexpected benchmark settings')
+        return bench(i, mode, w, frames, (count) => {
+          progress(count)
+          const state = JSON.parse(localStorage.getItem('deepwell:mobile:benchmark:v1'))
+          if (!state?.view.includes(count + '/' + n) || (i && !state.view.includes('East 42')))
+            throw Error('Missing checkpoint')
+          window.checkpoints = (window.checkpoints || 0) + 1
+          console.log('checked', i, count)
+        })
       }
       const initial = { ...window.resources, targets: window.trial.memory.targetBuilds }
       document.querySelector('#all').click()
       return initial
     },
-    { frames: Number(FRAMES), width, allocationOnly: !!ALLOCATION_ONLY },
+    { frames: Number(FRAMES), width, allocationOnly: !!ALLOCATION_ONLY, expected: LONG ? 150 : 60 },
   )
-  await page.waitForFunction(
-    () => window.lastBench || !document.querySelector('main').hidden || window.resources.lost,
-    null,
-    { timeout: 1800000, polling: 500 },
-  )
-  const result = await page.evaluate(() => ({
-    ...window.resources,
-    targets: window.trial.memory.targetBuilds,
-    views: window.lastBench?.results.map((r) => [r.shot, r.frames, r.width, r.samples]),
-    marker: sessionStorage.getItem('deepwell:mobile:benchmark:v1'),
-    issue: window.lastBench ? null : document.querySelector('#stat').innerText(),
-  }))
-  console.log(ALLOCATION_ONLY ? 'Allocation test (raster skipped)' : 'Rendered sweep', before, result)
-  assert.deepEqual(errors, [])
-  assert.equal(result.lost, false)
-  assert.equal(result.issue, null)
-  assert.equal(result.marker, null)
-  assert.equal(result.fences, 0)
-  assert.equal(result.peak, 3)
-  for (const prop of ['targets', 'created', 'canvasWrites'])
-    assert.equal(result[prop], before[prop], prop)
-  assert.equal(result.views.length, 5)
-  for (const [i, v] of result.views.entries()) assert.deepEqual(v, [i, +FRAMES, width, start.ms ? 4 : 0])
-  if (LOSE_CONTEXT) {
-    await page.evaluate(() =>
-      document
-        .querySelector('canvas')
-        .getContext('webgl2')
-        .getExtension('WEBGL_lose_context')
-        .loseContext(),
+  if (RELOAD) {
+    // Interrupt at the first break in Gallery, then replay from localStorage.
+    await page.waitForFunction(() => /Gallery · 20/.test(document.querySelector('#timing').textContent))
+    await page.reload()
+    await page.waitForFunction(() => window.trial || window.failed)
+    const report = await page.locator('#stat').innerText()
+    assert.match(report, /Previous test interrupted at 2 \/ 5 · Gallery · 20/)
+    assert.match(report, /East 42 .*fps/)
+    assert.match(report, /Recovery settings · 960 × 480/)
+    assert.equal(await page.evaluate(() => window.trial.memory.safe), true)
+    await page.locator('#all').tap()
+    await page.locator('#timing').tap()
+    await page.waitForFunction(() => document.querySelector('#timing').hidden)
+    assert.match(await page.locator('#stat').innerText(), /Benchmark stopped/)
+    assert.equal(await page.evaluate(() => localStorage.getItem('deepwell:mobile:benchmark:v1')), null)
+    assert.deepEqual(errors, [])
+    console.log('Reload, saved partial results, recovery settings and touch cancellation passed.')
+  } else {
+    await page.waitForFunction(
+      () => window.lastBench || !document.querySelector('main').hidden || window.resources.lost,
+      null,
+      { timeout: 1800000, polling: 500 },
     )
-    await page.waitForSelector('#graphicsLost a')
-    const url = new URL(await page.locator('#graphicsLost a').getAttribute('href'))
-    assert.ok(url.searchParams.has('safe') && url.searchParams.has('cinematic'))
-    console.log('Context loss shows recovery link.')
+    const result = await page.evaluate(() => ({
+      ...window.resources,
+      targets: window.trial.memory.targetBuilds,
+      views: window.lastBench?.results.map((r) => [r.shot, r.frames, r.width, r.samples]),
+      checkpoints: window.checkpoints || 0,
+      backup: localStorage.getItem('deepwell:mobile:benchmark:v1'),
+      marker: sessionStorage.getItem('deepwell:mobile:benchmark:v1'),
+      issue: window.lastBench ? null : document.querySelector('#stat').innerText(),
+    }))
+    console.log(ALLOCATION_ONLY ? 'Allocation test (raster skipped)' : 'Rendered sweep', before, result)
+    assert.deepEqual(errors, [])
+    assert.equal(result.lost, false)
+    assert.equal(result.issue, null)
+    assert.equal(result.marker, null)
+    assert.equal(result.fences, 0)
+    assert.equal(result.peak, 1)
+    assert.equal(result.backup, null)
+    assert.equal(result.checkpoints, 5 * Math.floor((Number(FRAMES) - 1) / 20))
+    for (const prop of ['targets', 'created', 'canvasWrites'])
+      assert.equal(result[prop], before[prop], prop)
+    assert.equal(result.views.length, 5)
+    for (const [i, v] of result.views.entries())
+      assert.deepEqual(v, [i, +FRAMES, width, start.ms ? 4 : 0])
+    if (LOSE_CONTEXT) {
+      await page.evaluate(() =>
+        document
+          .querySelector('canvas')
+          .getContext('webgl2')
+          .getExtension('WEBGL_lose_context')
+          .loseContext(),
+      )
+      await page.waitForSelector('#graphicsLost a')
+      const url = new URL(await page.locator('#graphicsLost a').getAttribute('href'))
+      assert.ok(url.searchParams.has('safe') && url.searchParams.has('cinematic'))
+      console.log('Context loss shows recovery link.')
+    }
   }
 } finally {
   await browser.close()
