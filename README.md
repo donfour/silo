@@ -1,6 +1,6 @@
 # Silo
 
-[**Walk the staircase**](https://donfour.github.io/silo/)
+[**Walk the staircase**](https://donfour.github.io/silo/) · [**Read the full AI prompt**](PROMPT.md)
 
 ![The East 42 bridge and spiral staircase](public/silo.jpg)
 
