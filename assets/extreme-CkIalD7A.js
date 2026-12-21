@@ -1,4 +1,4 @@
-var e=new URL(`field-DgyDu53-.bin`,import.meta.url).href,t=new URL(`height-CAHkt5od.bin`,import.meta.url).href,n=new URL(`relief-xVci1jW5.webp`,import.meta.url).href;async function r(e){let t=await fetch(e);if(!t.ok)throw Error(`Extreme asset unavailable (`+t.status+`)`);return t.blob()}async function i(){let t=(await r(e)).stream().pipeThrough(new DecompressionStream(`gzip`)),n=new Uint8Array(await new Response(t).arrayBuffer());if(n.length!==0xcd0800)throw Error(`Incomplete radiance volume`);return n}async function a(e){if(e){let e=(await r(t)).stream().pipeThrough(new DecompressionStream(`gzip`)),n=new Uint8Array(await new Response(e).arrayBuffer());if(n.length!==4194304)throw Error(`Incomplete height map`);return n}let i=await r(n);return Promise.all([0,1,2,3].map(e=>createImageBitmap(i,0,e*1024,1024,1024,{colorSpaceConversion:`none`})))}async function o(e,t,n,r,o,s=!1){let[c,l]=await Promise.all([i(),a(s)]),u=t(!1,!1,!1,3,`// March the scanned height field only where it covers several pixels. A linear
+var e=new URL(`field-DgyDu53-.bin`,import.meta.url).href,t=new URL(`height-CAHkt5od.bin`,import.meta.url).href,n=new URL(`relief-xVci1jW5.webp`,import.meta.url).href;async function r(e){let t=await fetch(e);if(!t.ok)throw Error(`Material unavailable (`+t.status+`)`);return t.blob()}async function i(){let t=(await r(e)).stream().pipeThrough(new DecompressionStream(`gzip`)),n=new Uint8Array(await new Response(t).arrayBuffer());if(n.length!==0xcd0800)throw Error(`Incomplete radiance volume`);return n}async function a(e){if(e){let e=(await r(t)).stream().pipeThrough(new DecompressionStream(`gzip`)),n=new Uint8Array(await new Response(e).arrayBuffer());if(n.length!==4194304)throw Error(`Incomplete height map`);return n}let i=await r(n);return Promise.all([0,1,2,3].map(e=>createImageBitmap(i,0,e*1024,1024,1024,{colorSpaceConversion:`none`})))}async function o(e,t,n,r,o,s=!1){let[c,l]=await Promise.all([i(),a(s)]),u=t(`// March the scanned height field only where it covers several pixels. A linear
 // crossing refinement lets the parallax fade continuously into the normal map.
 uniform highp sampler2DArray relief;
 layout(location=1) out vec4 surface;
@@ -34,7 +34,7 @@ vec2 encodeNormal(vec3 n){
   if(n.z<0.)n.xy=(1.-abs(n.yx))*mix(vec2(-1.),vec2(1.),step(vec2(0.),n.xy));
   return .5+.5*n.xy;
 }
-`);e.useProgram(u.pg);for(let[t,n]of[[`largeMaps`,9],[`surfaceMaps`,10],[`probes`,11],[`bounce`,12],[`drum`,13],[`relief`,15]])e.uniform1i(e.getUniformLocation(u.pg,t),n);let d=n(r+`// Trace at half resolution in a positive-forward camera frame. Distances in metres.
+`);e.useProgram(u.pg);for(let[t,n]of[[`largeMaps`,9],[`surfaceMaps`,10],[`probes`,11],[`bounce`,3],[`drum`,13],[`relief`,15]])e.uniform1i(e.getUniformLocation(u.pg,t),n);let d=n(r+`// Trace at half resolution in a positive-forward camera frame. Distances in metres.
 uniform vec4 lamps[10];
 uniform sampler2D surfaceMap;
 uniform sampler3D field;
@@ -187,11 +187,7 @@ void main(){
  float dist=length(p);
  float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+phase);
  // Sample the irradiance of the air, including lamps hidden behind the camera.
-#ifdef CINEMA
  const int count=24;
-#else
- const int count=11;
-#endif
  float segment=min(dist,31.)/float(count);
  vec3 scatter=vec3(0.);
  for(int i=0;i<count;i++){
@@ -209,9 +205,7 @@ void main(){
   vec3 hit=eye+axes*p;
   float nearWeight=1.-smoothstep(11.,35.,dist);
   float ao=horizons(uv,p,n,noise);
-#ifdef CINEMA
   ao=pow(max(ao,.001),1.44);
-#endif
   float key;
   float lit=contact(p,n,noise,key);
   visibility=mix(1.,(.18+.82*ao)*lit,nearWeight);
@@ -236,8 +230,7 @@ void main(){
  }
  result=vec4(sqrt(clamp(extra,0.,1.)),visibility);
 }
-`),f=n(o.replace(`300 es`,`300 es
-#define EXTREME`).replace(`// EXTREME_COMBINE`,`uniform sampler2D rayImage,history,surfaceMap;
+`),f=n(o.replace(`// EXTREME_COMBINE`,`uniform sampler2D rayImage,history,surfaceMap;
 uniform vec2 angle,jitter;
 uniform mat3 axes,previousAxes;
 uniform vec3 shift;
@@ -286,4 +279,4 @@ vec4 temporal(vec3 color,float z){
  }
  return vec4(color,encoded);
 }
-`)),p=e.TEXTURE_3D,m=e.TEXTURE_2D_ARRAY;if(e.activeTexture(e.TEXTURE14),e.bindTexture(p,e.createTexture()),e.texImage3D(p,0,e.RGBA8,216,216,72,0,e.RGBA,e.UNSIGNED_BYTE,c),e.texParameteri(p,e.TEXTURE_MIN_FILTER,e.LINEAR),e.texParameteri(p,e.TEXTURE_WRAP_S,e.CLAMP_TO_EDGE),e.texParameteri(p,e.TEXTURE_WRAP_T,e.CLAMP_TO_EDGE),e.texParameteri(p,e.TEXTURE_WRAP_R,e.REPEAT),e.activeTexture(e.TEXTURE15),e.bindTexture(m,e.createTexture()),e.texStorage3D(m,11,s?e.R8:e.RGBA8,1024,1024,4),s?e.texSubImage3D(m,0,0,0,0,1024,1024,4,e.RED,e.UNSIGNED_BYTE,l):l.forEach((t,n)=>{e.texSubImage3D(m,0,0,0,n,1024,1024,1,e.RGBA,e.UNSIGNED_BYTE,t),t.close()}),e.generateMipmap(m),e.activeTexture(e.TEXTURE0),e.getError()!==e.NO_ERROR)throw Error(`Could not allocate Extreme textures`);return{surface:u,trace:d,resolve:f,bytes:c.length+(s?4:16)*(4**11-1)/3}}export{o as prepare};
+`)),p=e.TEXTURE_3D,m=e.TEXTURE_2D_ARRAY;if(e.activeTexture(e.TEXTURE14),e.bindTexture(p,e.createTexture()),e.texImage3D(p,0,e.RGBA8,216,216,72,0,e.RGBA,e.UNSIGNED_BYTE,c),e.texParameteri(p,e.TEXTURE_MIN_FILTER,e.LINEAR),e.texParameteri(p,e.TEXTURE_WRAP_S,e.CLAMP_TO_EDGE),e.texParameteri(p,e.TEXTURE_WRAP_T,e.CLAMP_TO_EDGE),e.texParameteri(p,e.TEXTURE_WRAP_R,e.REPEAT),e.activeTexture(e.TEXTURE15),e.bindTexture(m,e.createTexture()),e.texStorage3D(m,11,s?e.R8:e.RGBA8,1024,1024,4),s?e.texSubImage3D(m,0,0,0,0,1024,1024,4,e.RED,e.UNSIGNED_BYTE,l):l.forEach((t,n)=>{e.texSubImage3D(m,0,0,0,n,1024,1024,1,e.RGBA,e.UNSIGNED_BYTE,t),t.close()}),e.generateMipmap(m),e.activeTexture(e.TEXTURE0),e.getError()!==e.NO_ERROR)throw Error(`Could not allocate lighting textures`);return{surface:u,trace:d,resolve:f}}export{o as prepare};

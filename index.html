@@ -2,83 +2,70 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
-    <meta name="theme-color" content="#141613" />
-    <title>Deepwell Ultra · WebGL2</title>
-    <link rel="icon" href="data:," />
-    <script type="module" crossorigin src="./assets/index-B47VfdhD.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b1113" />
+    <title>Deepwell · Cinematic+</title>
+    <meta
+      name="description"
+      content="Start on the East 42 bridge and walk the spiral staircase of a 120-level underground city."
+    />
+    <link rel="canonical" href="https://donfour.github.io/silo/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Deepwell · Cinematic+" />
+    <meta
+      property="og:description"
+      content="A first-person walk through a 120-level underground city. Start at East 42."
+    />
+    <meta property="og:url" content="https://donfour.github.io/silo/" />
+    <meta property="og:image" content="https://donfour.github.io/silo/deepwell.jpg" />
+    <meta property="og:image:alt" content="The East 42 stair and bridge lit by brass lamps." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="./well.svg" />
+    <script type="module" crossorigin src="./assets/index-DwlMvVxu.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Ddd4vcz-.css">
   </head>
   <body>
-    <output hidden id="meter"></output><canvas style="display: block"></canvas>
-    <section id="ultra" hidden>
-      <p id="message" role="status">Loading Deepwell Ultra…</p>
-      <p id="fallback" hidden><a href="?walk">Open the walkable city</a></p>
-      <main hidden>
-        <header>
-          <i></i><strong>DEEPWELL</strong><span>ULTRA</span><button id="hide">Hide · H</button>
-        </header>
-        <div id="settings">
-          <select id="view" aria-label="View">
-            <option>East 42</option>
-            <option>Gallery</option>
-            <option>Shaft</option>
-          </select>
-          <select id="quality" aria-label="Quality">
-            <option>High</option>
-            <option selected>Balanced</option>
-            <option>Low</option>
-            <option>Performance</option>
-            <option>Cinematic</option>
-            <option>Ultra</option>
-            <option>Extreme</option>
-          </select>
-          <select id="res" aria-label="Render resolution">
-            <option value="3840">3840 × 1920</option>
-            <option value="3456">3456 × 1728</option>
-            <option value="3024">3024 × 1512</option>
-            <option value="2880">2880 × 1440</option>
-            <option value="2560">2560 × 1280</option>
-            <option value="1920">1920 × 960</option>
-            <option value="1600">1600 × 800</option>
-            <option value="1280" selected>1280 × 640</option>
-            <option value="960">960 × 480</option>
-            <option value="640">640 × 320</option>
-            <option value="480">480 × 240</option>
-          </select>
-        </div>
-        <div id="opts">
-          <label title="Multisample anti-aliasing in Cinematic, Ultra and Extreme"
-            ><input type="checkbox" id="ms" checked /> MSAA</label
-          ><label><input type="checkbox" id="native" /> 1∶1 pixels</label
-          ><button id="shot" title="Download a PNG at render resolution" style="margin-left: auto">
-            Save PNG</button
-          ><button id="reset">Reset view</button>
-        </div>
-        <div><button id="all">Test all views</button><button id="bench">Run benchmark</button></div>
-        <div id="rate">
-          <button id="compare">Compare · B</button><button id="tune30">Find 30 fps</button
-          ><button id="tune60">Find 60 fps</button>
-        </div>
-        <section id="foot" hidden>
-          <button id="walkToggle">Walk from East 42 · F</button>
-          <label><input type="checkbox" id="bob" checked /> Head motion</label>
-        </section>
-        <div id="stat" role="status"></div>
-        <small
-          ><span id="motion"
-            >Drag to look &nbsp; · &nbsp; WASD to fly &nbsp; · &nbsp; Q / E down / up &nbsp; · &nbsp;
-            Shift fast</span
-          ><br /><span id="compareHelp">B compares Ultra and Cinematic from the same position.</span
-          ><br />Press 1, 2 or 3 for a close look at the lamps, steps or landing.</small
-        >
-        <nav aria-label="More views">
-          <a id="cinematic" href="?cinematic&amp;ground">Cinematic walk</a
-          ><a id="east" href="?photo">Photo study</a><a href="?walk">Walk the city</a
-          ><a href="./compare.html">Compare with Blender</a>
-        </nav>
-      </main>
-      <button id="eye" hidden>Show controls</button>
-      <button id="timing" type="button" hidden></button>
-    </section>
+    <canvas aria-label="Deepwell staircase, first-person walk" tabindex="0"></canvas>
+    <div id="loading" role="status">
+      <img src="./well.svg" width="56" height="56" alt="" />
+      <strong>Deepwell</strong>
+      <progress aria-label="Loading" max="1"></progress>
+      <span id="message">Opening East 42…</span>
+      <button id="retry" hidden>Retry</button>
+    </div>
+    <main hidden>
+      <header>
+        <img src="./well.svg" width="38" height="38" alt="" />
+        <div><strong>Deepwell</strong><span id="level">Level 42</span></div>
+      </header>
+      <div id="quality" role="group" aria-label="Graphics quality">
+        <button data-quality="low" aria-pressed="false">Low</button>
+        <button data-quality="medium" aria-pressed="false">Medium</button>
+        <button data-quality="best" aria-pressed="true">Best</button>
+      </div>
+      <div id="guide">
+        <button id="enter">
+          <svg
+            width="17"
+            height="22"
+            viewBox="0 0 18 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.65"
+            aria-hidden="true"
+          >
+            <rect x="1.5" y="1.5" width="15" height="21" rx="7.5" />
+            <path d="M9 6v4" stroke-linecap="round" />
+          </svg>
+          <span>Click to explore</span>
+        </button>
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Walk</span>
+        <span><kbd>Shift</kbd> Run</span>
+        <span><kbd>Esc</kbd> Release</span>
+      </div>
+      <div id="stick" aria-hidden="true"><i></i></div>
+      <div id="swipe">Swipe to look</div>
+    </main>
+    <noscript>Enable JavaScript to explore Deepwell.</noscript>
   </body>
 </html>
