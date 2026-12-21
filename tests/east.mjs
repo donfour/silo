@@ -30,7 +30,11 @@ try {
   })
   await p.goto(
     (process.env.BASE || 'http://localhost:4198/') +
-      (process.env.ORIGINAL ? '?extreme&qa' : '?photo&qa'),
+      (process.env.ORIGINAL
+        ? '?extreme&qa'
+        : process.env.CINEMATIC === '1'
+          ? '?cinematic&qa'
+          : '?photo&qa'),
   )
   await p.waitForFunction(() => window.trial || window.failed, null, { timeout: 180000 })
   const data = await p.evaluate(() => ({

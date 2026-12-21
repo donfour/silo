@@ -2,7 +2,13 @@
 const query = new URLSearchParams(location.search)
 const walk = ['walk', 'view', 'quality', 'splat', 'qa'].some((name) => query.has(name))
 const panel = document.getElementById('ultra')
-if (walk && !query.has('ultra') && !query.has('extreme') && !query.has('photo')) {
+if (
+  walk &&
+  !query.has('ultra') &&
+  !query.has('extreme') &&
+  !query.has('photo') &&
+  !query.has('cinematic')
+) {
   panel.remove()
   document.title = 'Deepwell — Underground City'
   import('./main.ts')

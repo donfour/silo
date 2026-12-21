@@ -58,3 +58,9 @@ The WebP height layers in `src/ultra/extreme/relief.webp` are derived from the C
 The Photo viewer reuses the Ultra scans and Extreme fields. The new gallery and lightwell modules, extruded wayfinding, three-dimensional lamp assemblies, arched service covers and derived light atlas were made for this project with Blender and Cycles. The lettering uses [DejaVu Sans Condensed Bold](https://dejavu-fonts.github.io/). See the [font license notice](public/DejaVu-NOTICE.txt). No font file is needed in the browser.
 
 The two Apple TV production images linked in [the camera studies](references/studies.md) serve as visual references only. Their pixels are excluded from the shipped assets, runtime and public screenshot gallery. No paid generation service is required.
+
+## Cinematic+ staircase
+
+The new geometry in `src/ultra/cinematic/joinery.bin` is generated in Blender by `scripts/cinematic/joinery.py` using the project's moulding and export routines. The denoised `scripts/cinematic/bounce320.npy` is diffuse receiver data from the Deepwell East 42 source scene. The runtime `light.webp` combines this with the existing Deepwell lightmaps. The surface shaders use the CC0 Poly Haven scans listed above. No additional third-party model, photograph, video, font or splat is embedded in the new route.
+
+The two reference stills linked in [the reference log](references/studies.md) and the [Apple TV press gallery](https://www.apple.com/tv-pr/originals/silo/episodes-images/) were used for private visual review. Apple and the production's rights holders retain their rights. Public screenshots are renders of the project's own geometry. The comparison utility only embeds production stills when supplied locally.

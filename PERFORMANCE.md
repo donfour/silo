@@ -37,3 +37,11 @@ BASE=http://localhost:4173/ GPU=1 FRAMES=120 WIDTH=1920 HEIGHT=1080 REPORT=refer
 - Most lighting uses analytical approximations. The bay bake, screen-space shading and contact decals only approximate global illumination. Fog, translucent windows and steam have no true volumetric transport. The glass does not reveal a modeled room behind each window. Metallic reflections use approximations. Occasional intersections, material seams and aliasing remain visible at grazing angles and on fine rails.
 - The capsule and simplified collision volumes cover major obstacles. Fine cables and decorative objects are visual only. Flight intentionally ignores collisions. The tests do not exhaust every possible route or configuration.
 - The optional integrations are separate from the playable build. Live Atlas, Ollama model inference, multiview reconstruction and external SPZ alignment have not been verified. The project contains no paid requests, credentials or trained reconstruction. Cinematic quality is the design goal, with further work needed for production photorealism and hardware performance validation.
+
+## Cinematic+ quality study
+
+This optional route prioritizes the image over frame time. The main cameras use the high-detail gallery for the nearest four levels on either side, additional castings, 24 air samples and the existing traced visibility and reflection passes. A dedicated desktop GPU is recommended. In particular, software WebGL cannot support smooth real-time walking at this quality.
+
+The test computer reported Chromium 156.0.8078.79 on Debian 13, WebGL 2.0 via ANGLE and Mesa llvmpipe (LLVM 19.1.7), AMD EPYC 9V74 with a four-core quota and no hardware graphics acceleration. A short diagnostic on the seventh iteration, during concurrent captures, measured 0.15 fps at 640 × 320 with 4× MSAA across four measured frames after six warm-ups. It submitted about 1.45M triangles and 77 calls per frame, transferring 42.0 MB. This is an indication of CPU fallback cost. Desktop GPU and mobile frame rates remain unmeasured. Image capture times include synchronization and PNG encoding.
+
+See [the capture commands](scripts/cinematic/README.md) to reproduce the camera tests or run the in-browser benchmark on a graphics device. Photo, Ultra, Extreme and the original city remain available.

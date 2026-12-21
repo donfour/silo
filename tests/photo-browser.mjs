@@ -25,7 +25,10 @@ try {
   page.on('console', (m) => {
     if (m.type() === 'error' || m.text().includes('GL_INVALID')) errors.push(m.text())
   })
-  await page.goto((process.env.BASE || 'http://127.0.0.1:4198/') + '?photo&ground')
+  await page.goto(
+    (process.env.BASE || 'http://127.0.0.1:4198/') +
+      (process.env.CINEMATIC === '1' ? '?cinematic&ground' : '?photo&ground'),
+  )
   await page.waitForFunction(() => window.trial || window.failed)
   const pose = () => page.evaluate(() => window.trial.pose())
   assert.equal(await page.evaluate(() => window.failed), undefined)
@@ -61,7 +64,7 @@ try {
       (x) => window.benchLive(0, 6, ...x),
       [+process.env.WIDTH || 640, +process.env.FRAMES || 6],
     )
-    assert.equal(stats.preset, 'Photo')
+    assert.equal(stats.preset, process.env.CINEMATIC === '1' ? 'Cinematic+' : 'Photo')
     assert.ok(stats.fps > 0)
     const metrics = await page.evaluate(() => ({
       gpu: window.trial.renderer,

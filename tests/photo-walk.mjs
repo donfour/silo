@@ -1,12 +1,13 @@
 import { Walker } from '../src/ultra/photo/walk.js'
 import assert from 'node:assert/strict'
 
+const cinematic = process.env.CINEMATIC === '1'
 const H = 4.94,
   turn = (2 * Math.PI) / 3
 const close = (x, y, tolerance = 0.00001) =>
   assert.ok(Math.abs(x - y) < tolerance, x + ' differs from ' + y)
 for (const dir of [1, -1]) {
-  const w = new Walker()
+  const w = new Walker(cinematic)
   // Walk across the bridge, up/down complete flights, and out to the rim
   // on each landing. Check both directions, including floor index wrap.
   const radial = (distance, angle) => {
@@ -37,19 +38,19 @@ for (const dir of [1, -1]) {
   close(w.z, end * dir * H)
 }
 
-const rail = new Walker()
+const rail = new Walker(cinematic)
 for (let i = 0; i < 450; i++) rail.move(0, 0.02)
-close(rail.y, 1.18)
+close(rail.y, cinematic ? 0.831 : 1.18)
 for (let i = 0; i < 275; i++) rail.move(0, -0.02)
-close(rail.y, -1.18)
+close(rail.y, cinematic ? -0.831 : -1.18)
 const run = (hz) => {
-  const w = new Walker()
+  const w = new Walker(cinematic)
   const keys = new Set(['KeyW'])
   for (let i = 0; i < 2 * hz; i++) w.advance(1 / hz, keys, Math.PI)
   return w.x
 }
 close(run(30), run(144), 0.004)
-const rim = new Walker()
+const rim = new Walker(cinematic)
 rim.x = 19
 rim.y = 0
 for (let i = 1; i <= 5000; i++) {

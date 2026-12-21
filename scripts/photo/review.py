@@ -1,6 +1,7 @@
 """Package the two matched cameras as a local review, including private references."""
 
 import sys
+import os
 import io
 import base64
 import json
@@ -94,4 +95,18 @@ el('stage').onpointerdown=e=>{el('stage').setPointerCapture(e.pointerId);drag(e)
 el('stage').onpointermove=e=>{if(el('stage').hasPointerCapture(e.pointerId))drag(e)}
 update()
 </script></html>"""
+if os.environ.get("CINEMATIC") == "1":
+    html = (
+        html.replace("WebGL2 · Photo", "WebGL2 · Cinematic+")
+        .replace("Original Extreme", "Previous Photo")
+        .replace("WebGL2 · Extreme", "WebGL2 · Photo")
+        .replace("Photo rendering", "Cinematic rendering")
+        .replace("Photo vs still", "Cinematic+ vs still")
+        .replace("?photo&amp;ground", "?cinematic&amp;ground")
+        .replace("Staircase study", "Cinematic staircase")
+        .replace(
+            "Camera matches are approximate.",
+            "Camera angles and winding differ across versions.",
+        )
+    )
 dest.write_text(html.replace("=DATA", "= " + json.dumps(data)))

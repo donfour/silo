@@ -11,7 +11,8 @@ const CORE = 4.89,
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 
 export class Walker {
-  constructor() {
+  constructor(cinema = false) {
+    this.cinema = cinema
     this.x = 12.35
     this.y = -0.62
     this.z = 0
@@ -19,9 +20,12 @@ export class Walker {
     this.vx = this.vy = this.phase = this.sway = 0
   }
   eye() {
+    const offset = this.cinema
+      ? (0.022 * this.sway * Math.sin(this.phase - 0.22)) / Math.max(1.38, Math.hypot(this.vx, this.vy))
+      : 0
     return [
-      this.x,
-      this.y,
+      this.x - this.vy * offset,
+      this.y + this.vx * offset,
       this.z + 1.67 + this.sway * (0.013 * Math.sin(this.phase * 2) + 0.003 * Math.sin(this.phase)),
     ]
   }
@@ -40,7 +44,11 @@ export class Walker {
       v = sign * (y * c - x * s)
     if (r > STAIR && r < RIM) {
       const corner = Math.max(8.864 - u, u - 15.76, 0)
-      const half = Math.min(2.18, 3.16 - Math.sqrt(Math.max(0, 1.98 ** 2 - corner ** 2)))
+      let half = Math.min(2.18, 3.16 - Math.sqrt(Math.max(0, 1.98 ** 2 - corner ** 2)))
+      if (this.cinema) {
+        const bell = clamp((half + 0.6 - 1.79) / 0.85, 0, 1)
+        half -= 0.349 * (1 - bell * bell * (3 - 2 * bell))
+      }
       // At even levels an original projecting window sits on one cheek.
       const blocked = Math.abs(this.level) % 2 === 0
       const limit =
@@ -87,9 +95,9 @@ export class Walker {
     this.x = (x * radius) / r
     this.y = (y * radius) / r
   }
-  advance(dt, keys, yaw, bob = true) {
+  advance(dt, keys, yaw, bob = true, handedness = 1) {
     const f = keys.has('KeyW') - keys.has('KeyS')
-    const h = keys.has('KeyD') - keys.has('KeyA')
+    const h = handedness * (keys.has('KeyD') - keys.has('KeyA'))
     const speed =
       (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 3.32 : 1.38) / Math.max(1, Math.hypot(f, h))
     const x = (f * Math.cos(yaw) + h * Math.sin(yaw)) * speed

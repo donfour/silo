@@ -26,7 +26,7 @@ export async function load() {
       const response = await fetch(url)
       if (!response.ok) throw new Error(name + ' returned HTTP ' + response.status)
       data[name.slice('./scene/'.length)] = new Uint8Array(await response.arrayBuffer())
-      message.textContent = 'Loading Deepwell Ultra · ' + ++complete + ' / ' + entries.length
+      message.textContent = 'Loading Deepwell · ' + ++complete + ' / ' + entries.length
     }),
   )
   const series = (prefix, count) => Array.from({ length: count }, (_, i) => data[prefix + i + '.webp'])

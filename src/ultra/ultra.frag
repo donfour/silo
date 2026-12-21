@@ -177,6 +177,7 @@ vec3 well(vec3 n,float r,float ao){
  }
  return key*(.28+.72*ao);
 }
+// CINEMATIC_FIXTURES
 void main(){
 #ifdef PHOTO
  float deep=smoothstep(2.8,13.1,-eye.z);
@@ -507,8 +508,12 @@ void main(){
  }
  if(m==16){
    float dirt=texture(scans,vec3(world.xz*.36,1.)).g;
+#ifdef CINEMA
+   c=opalLamp(world,normalize(N),view,d,deep);
+#else
    c=diffuser(world,normalize(N),view,.77*dirt+.13);
    c*=1.+2.16*smoothstep(13.,78.,d);
+#endif
  }
  // Project soft light across the whole tread, including the recess below
  // the nosing and its backing strip. Preserve the two polished footpaths.
@@ -568,6 +573,32 @@ void main(){
    float rub=patinaAt(vec2(tc.x*7.4,tc.y*3.6));
    c+=vec3(.095,.077,.055)*top*rail*(.27+.73*rub);
  }
+#ifdef CINEMA
+ if(m==14 && r<4.7){
+   float lampID=serial(bayId(world,18.,.0)+8.312);
+   float soil=patinaAt(vec2(atan(world.y,world.x)*123.,world.z*6.9));
+   float glass=texture(largeMaps,vec3(vec2(dot(world.xy,vec2(2.71,-1.23)),world.z*.51),2.)).r;
+   c*=mix(vec3(.79,.914,1.),vec3(1.,.84,.649),lampID)*(.54+.64*lampID);
+   c*=.76+.19*soil+.26*glass;
+ }
+ if(gallery && m==14 && r<17.21)c*=.48;
+ if(gallery && m<14 && r>17.22) c*=mix(vec3(.76,.91,1.01),vec3(.29,.31,.32),deep);
+ if(gallery && m<6 && r>15.55 && r<16.69) {
+   float lip=abs(mod(world.z+H*.5,H)-H*.5);
+   c=c*.5+vec3(.096,.084,.072)*exp(-3.61*max(lip-.343,0.));
+ }
+ if(gallery && m<14 && abs(r-14.46)<.69){
+   float band=abs(mod(world.z+H*.5,H)-H*.5);
+   c*=mix(vec3(.45,.68,.84),vec3(.36,.321,.284),deep);
+   c+=mix(vec3(.036,.043,.046),vec3(.135,.094,.062),deep)*exp(-6.*abs(band-.38));
+ }
+ if(!gallery && m<14 && r<8.11 && d>2.){
+   float pitchH=H*clamp((az-A)/W,0.,1.);
+   float ht=local.z-pitchH;
+   float bounce=exp(-sq((ht+.333)*3.3));
+   c+=vec3(.064,.051,.041)*deep*bounce*smoothstep(7.5,7.99,r);
+ }
+#endif
  if(m==14)c*=.825;
  if(gallery && m==14 && world.z>208.){
     // The last ducts lead to a glazing ring 12 m out from the centre.
@@ -620,6 +651,7 @@ void main(){
     c+=vec3(.024,.027,.028)*exp(-1.66*max(lip-.46,0.))*(.43+.57*ao);
  }
 #endif
+ // CINEMATIC_TRANSPORT
  if(m<14)c=mix(c,mix(c,dot(c,vec3(.3,.56,.14))*vec3(1.,.847,.693),.83)*.85,deep);
  vec3 fogColor=amber?vec3(.107,.087,.069):vec3(.070,.121,.18);
 #ifdef PHOTO

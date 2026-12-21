@@ -1,3 +1,8 @@
+import { studies as newStudies } from './cinematic/studies.js'
+import { parts, typeOnBoard, setBack, circuitOutput } from './cinematic/modules.js'
+import TRANSPORT from './cinematic/transport.glsl?raw'
+import FIXTURES from './cinematic/fixtures.glsl?raw'
+import PIERS from './cinematic/piers.glsl?raw'
 import { Walker } from './photo/walk.js'
 import { MeshoptDecoder } from 'meshoptimizer/decoder'
 import VERT from './v.glsl?raw'
@@ -33,7 +38,8 @@ export function start(payload) {
     soffit = legend + 61,
     covers = soffit + 1,
     risers = covers + 1,
-    crown = risers + 2
+    crown = risers + 2,
+    castings = crown + 2
   // Reuse the embossed figures in the two- or three-character positions.
   // This keeps the remaining 111 floor labels out of the download.
   function addSections(raw) {
@@ -46,10 +52,14 @@ export function start(payload) {
       const store = (vertices, bounds) =>
         sets.push({ lod: [packed(vertices, indices, [[0, count, ...bounds]])] })
       const board = [-4.25, -1.62, 1.42, 4.25, 1.62, 3.15]
+      if (cinematic && (section === 16 || section === 17)) {
+        setBack(data)
+      }
+      if (cinematic && section === 3) typeOnBoard(data)
       if (section < 3) store(data, [16.65, -1.25, -0.5, 17.7, 1.25, 4.94])
       else if (section === 3) store(data, board)
       else if (section >= 18) store(data, [-22.25, -22.25, -3.05, 22.25, 22.25, 2.85])
-      else if (section >= 16) store(data, [10.8, 4.89, -0.54, 16.61, 11.11, 5.09])
+      else if (section >= 16) store(data, [10.8, 4.89, -0.54, 17.92, 11.61, 5.09])
       else if (section === 14) store(data, [-1.55, -2.73, -0.71, 8.02, 8.02, 4.6])
       else if (section === 15) store(data, [-19.46, -19.46, -0.87, 19.46, 19.46, -0.75])
       else {
@@ -67,6 +77,7 @@ export function start(payload) {
             const center = Math.sign(v[i]) * 1.01 * 1300
             v[i + 1] = Math.round(center + (v[i + 1] - center) * scale + Math.sign(v[i]) * dx * 1300)
           }
+          if (cinematic) typeOnBoard(copy)
           store(copy, board)
         }
       }
@@ -84,8 +95,8 @@ export function start(payload) {
       gl,
       program,
       post,
-      HEADER,
-      photo ? STOCK.replace('300 es', '300 es\n#define PHOTO') : STOCK,
+      cinematic ? HEADER.replace('300 es', '300 es\n#define CINEMA') : HEADER,
+      photo ? STOCK.replace('300 es', '300 es' + printDefines) : STOCK,
     )
     if (photo) {
       const { default: bays } = await import('./photo/returns.bin?url')
@@ -94,11 +105,14 @@ export function start(payload) {
       const raw = await new Response(
         returns.body.pipeThrough(new DecompressionStream('gzip')),
       ).arrayBuffer()
-      const { default: url } = await import('./photo/practicals.webp?url')
+      const { default: url } = cinematic
+        ? await import('./cinematic/light.webp?url')
+        : await import('./photo/practicals.webp?url')
       const response = await fetch(url)
       if (!response.ok) throw Error('Missing Cycles atlas')
       const map = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none' })
       addSections(raw)
+      if (cinematic) sets.push(...(await parts(packed)))
       gl.activeTexture(gl.TEXTURE3)
       gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, map)
@@ -192,6 +206,9 @@ void main(){
     HEADER +
     `
 float depth(vec2 v){return .13/(1.0010839-texture(zbuf,v).r);}
+#ifdef CINEMA
+uniform vec3 eye;
+#endif
 // EXTREME_COMBINE
 float occlusion(float z){
  if(z>31.)return 1.;
@@ -294,7 +311,11 @@ void main(){
  float field=dot(rad,rad);
  float focal=.018*angle.x;
  float coc=focal*focal*abs(1./max(.55,z)-1./6.)/(5.6*.036);
+ #ifdef CINEMA
+ float radius=min(.0039,.00009+1.17*coc+field*field*.0097)/px.x;
+#else
  float radius=min(.00235,coc+field*.0024)/px.x;
+#endif
  if(radius>.22){
    vec3 gather=vec3(0.);
    float total=0.;
@@ -315,7 +336,17 @@ void main(){
  c+=haze*vec3(.077,.069,.053);
  // A gentle toe preserves separation in the darkest exposed surfaces.
  c+=vec3(.019,.021,.022)*(1.-smoothstep(.0,.17,c.g));
+#ifdef CINEMA
+ float low=smoothstep(2.8,13.1,-eye.z);
+ c+=mix(vec3(.012,.015,.016),vec3(.003,.001,0.),low)*(1.-smoothstep(.08,.41,c.g));
+ c*=mix(vec3(.982,1.008,1.016),vec3(.984,.968,.923),low);
+ c+=haze*vec3(.145,.117,.087);
+ c=mix(c,vec3(dot(c,vec3(.21,.71,.08))),.071);
+ // Keep a restrained grain floor in shadows after accumulation.
+ result=temporal(c+(dust-.5)*.034,z);
+#else
  result=temporal(c+(dust-.5)*.017,z);
+#endif
 #else
  result=temporal(c+(dust-.5)*.007,z);
 #endif
@@ -552,14 +583,23 @@ void main(){
             const p = [Math.cos(t) * 14.46 - pos[0], Math.sin(t) * 14.46 - pos[1], k * 4.94 - pos[2]],
               d = dot(p, p),
               forward = dot(fwd, p)
-            if (forward > -0.5) all.push([d, dot(p, side), dot(p, sky), forward])
+            if (forward > -0.5)
+              all.push([
+                d,
+                dot(p, side),
+                dot(p, sky),
+                forward,
+                cinematic && mode === 6 ? circuitOutput(j * 2 + 1, k) : 1,
+              ])
           }
       all.sort((a, b) => a[0] - b[0])
       let limit = Math.min(725, all[14]?.[0] || 725),
         rings = new Float32Array(56)
       all
         .slice(0, 14)
-        .forEach(([d, x, y, z], i) => rings.set([x, y, z, Math.max(0, 1 - d / limit)], i * 4))
+        .forEach(([d, x, y, z, gain], i) =>
+          rings.set([x, y, z, gain * Math.max(0, 1 - d / limit)], i * 4),
+        )
       gl.uniform4fv(pass.rings, rings)
     }
     gl.uniform2f(pass.angle, sx, sy)
@@ -623,6 +663,7 @@ void main(){
       gl.uniform1i(pass.ultra, mode >= 5)
       if (i === 0) practicals(pass)
       if (i === 2 && tracing) {
+        if (cinematic) gl.uniform3fv(pass.eye, pos)
         gl.uniformMatrix3fv(pass.axes, false, current.axes)
         gl.uniform2f(pass.angle, sx, sy)
         gl.uniform2fv(pass.jitter, jitter)
@@ -682,7 +723,7 @@ void main(){
         gl.texParameterf(
           t,
           af.TEXTURE_MAX_ANISOTROPY_EXT,
-          Math.min(aniso, gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)),
+          Math.min(cinematic ? 16 : aniso, gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)),
         )
       for (let i = 0; i < images.length; i++) {
         const image = await decode(images[i])
@@ -1242,7 +1283,9 @@ void main(){
   const raw = !!payload.meta.raw,
     opt = new URLSearchParams(location.search),
     qa = opt.has('qa'),
-    photo = opt.has('photo')
+    cinematic = opt.has('cinematic'),
+    photo = cinematic || opt.has('photo'),
+    printDefines = photo ? '\n#define PHOTO' + (cinematic ? '\n#define CINEMA' : '') : ''
   const canvas = $('canvas'),
     stat = $('#stat'),
     gl = canvas.getContext('webgl2', {
@@ -1270,10 +1313,12 @@ void main(){
       a[2],
     ]
   // Extra shot marks use Z-up world coordinates and a 36 mm film gate.
-  const studies = [
-    [11.6, 7.38, 7.23, 7.77, -0.32, 3.01, 17.55, 0.212],
-    [10.98, 6.34, -11.92, 3.53, 2.04, 11.28, 14.58, -0.018],
-  ]
+  const studies = cinematic
+    ? newStudies
+    : [
+        [11.6, 7.38, 7.23, 7.77, -0.32, 3.01, 17.55, 0.212],
+        [10.98, 6.34, -11.92, 3.53, 2.04, 11.28, 14.58, -0.018],
+      ]
   function aim([x, y, z, X, Y, Z, lens, roll]) {
     const yaw = Math.atan2(Y - y, X - x) - Math.PI / 2
     const tilt = Math.PI / 2 + Math.atan2(Z - z, Math.hypot(Y - y, X - x))
@@ -1284,10 +1329,15 @@ void main(){
     return [x, y, z, c * Math.cos(a), s * Math.cos(b), s * Math.sin(b), c * Math.sin(a), lens]
   }
   if (photo) {
-    presetNames[6] = 'Photo'
-    $('#quality').options[6].text = 'Photo'
-    $('#east').href = '?extreme'
-    $('#east').textContent = 'Extreme'
+    presetNames[6] = cinematic ? 'Cinematic+' : 'Photo'
+    $('#quality').options[6].text = presetNames[6]
+    if (cinematic) {
+      $('#cinematic').remove()
+      document.title = 'Deepwell · Cinematic'
+      $('#ultra header span').textContent = 'CINEMATIC'
+    }
+    $('#east').href = cinematic ? '?photo' : '?extreme'
+    $('#east').textContent = cinematic ? 'Photo' : 'Extreme'
     $('#foot').hidden = false
     cams = [...cams, ...studies.map(aim)]
     // The Blender Gallery mark passes through one of the new service risers.
@@ -1312,9 +1362,14 @@ void main(){
  if((p.w==3.||p.w==4.)&&rawP.x>7.4&&rawP.x<17.47&&abs(rawP.y)>1.674&&abs(rawP.y)<3.41&&rawP.z>=-.485&&rawP.z<.003){
   rawP.y-=sign(rawP.y)*.014;
  }
+ ${cinematic && material ? PIERS : ''}
  world=vec3(r*rawP.xy,rawP.z+rot.z);`,
               )
-              .replace('out vec2 tc;', 'out vec3 local;out vec2 tc;')
+              .replace(
+                'out vec2 tc;',
+                (cinematic && material ? 'uniform bool gallery,castPier;' : '') +
+                  'out vec3 local;out vec2 tc;',
+              )
               .replace('vec3 v=world-eye;', 'local=p.xyz/1300.;vec3 v=world-eye;')
               .replace(
                 'z*1.00083368-.1000417',
@@ -1328,10 +1383,10 @@ void main(){
         gl.FRAGMENT_SHADER,
         studio
           ? material
-            ? ULTRA.replace(
-                '300 es',
-                '300 es\n#define EXTREME' + (photo ? '\n#define PHOTO' : ''),
-              ).replace('// EXTREME_MATERIAL', material + (photo ? '\n' + AGE : ''))
+            ? ULTRA.replace('300 es', '300 es\n#define EXTREME' + printDefines)
+                .replace('// EXTREME_MATERIAL', material + (photo ? '\n' + AGE : ''))
+                .replace('// CINEMATIC_FIXTURES', cinematic ? FIXTURES : '')
+                .replace('// CINEMATIC_TRANSPORT', cinematic ? TRANSPORT : '')
             : studio === 2
               ? ULTRA
               : STUDIO
@@ -1356,7 +1411,7 @@ void main(){
     gl.linkProgram(pg)
     if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(pg))
     const p = { pg }
-    for (let k of ['rot', 'eye', 'side', 'sky', 'fwd', 'zoom', 'amber', 'gallery', 'jitter'])
+    for (let k of ['rot', 'eye', 'side', 'sky', 'fwd', 'zoom', 'amber', 'gallery', 'castPier', 'jitter'])
       p[k] = gl.getUniformLocation(pg, k)
     return p
   }
@@ -1384,7 +1439,7 @@ void main(){
     else {
       reset(0)
       upright = true
-      walker = new Walker()
+      walker = new Walker(cinematic)
       yaw = Math.PI - 0.299
       pitch = 0.063
       pos = walker.eye()
@@ -1409,14 +1464,30 @@ void main(){
   function basis() {
     if (upright) {
       side = [Math.sin(yaw), -Math.cos(yaw), 0]
+      if (cinematic) side = side.map((x) => -x)
       fwd = [Math.cos(yaw) * Math.cos(pitch), Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch)]
       sky = [-Math.cos(yaw) * Math.sin(pitch), -Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch)]
-      sx = 21 / 18
+      if (cinematic && walker) {
+        const roll = walker.sway * 0.0041 * Math.sin(walker.phase - 0.46)
+        const right = side
+        side = add(
+          right.map((x) => x * Math.cos(roll)),
+          sky,
+          Math.sin(roll),
+        )
+        sky = add(
+          sky.map((x) => x * Math.cos(roll)),
+          right,
+          -Math.sin(roll),
+        )
+      }
+      sx = (cinematic ? 24 : 21) / 18
       sy = (sx * canvas.width) / canvas.height
       return
     }
     let [x0, y0, z0, w, x, y, z, l] = cams[mark]
     side = rotZ([1 - 2 * y * y - 2 * z * z, 2 * (x * y + w * z), 2 * (x * z - w * y)], yaw)
+    if (cinematic) side = side.map((x) => -x)
     let u = rotZ([2 * (x * y - w * z), 1 - 2 * x * x - 2 * z * z, 2 * (y * z + w * x)], yaw)
     let f = rotZ([-2 * (x * z + w * y), -2 * (y * z - w * x), 2 * x * x + 2 * y * y - 1], yaw)
     fwd = f.map((v, j) => v * Math.cos(pitch) + u[j] * Math.sin(pitch))
@@ -1487,10 +1558,14 @@ void main(){
         s = Math.sin(ang),
         dz = level * 4.94
       let lod = sets[idx].lod[detail]
+      if (cinematic && mode === 6) gl.uniform1i(p.castPier, idx === 1 || idx === 2)
       if (mode >= 5)
         gl.uniform1i(
           p.gallery,
-          idx === 1 || idx === 2 || idx >= covers || (idx >= bayStart && idx < legend),
+          idx === 1 ||
+            idx === 2 ||
+            (idx >= covers && (idx < castings || idx >= castings + 3)) ||
+            (idx >= bayStart && idx < legend),
         )
       if (mode === 3) {
         let need = detail === 5 || idx >= 3 ? progs[4] : progs[3]
@@ -1616,7 +1691,13 @@ void main(){
               if (d === 1 && Math.abs(fwd[2]) < 0.65) q = facing ? 1 : 2
             }
             submit(0, k, a, q)
-            if (photo && mode === 6 && d <= 6 && k * 4.94 + 4.7 > pos[2]) submit(soffit, k, a, 0)
+            if (cinematic && mode === 6) {
+              if (d <= 3) submit(castings, k, a, 0)
+              if (d <= 14 && k * 4.94 > pos[2] + 0.25)
+                submit(castings + 1 + (Math.abs(k * 3 + Math.round(a / Math.PI)) % 2), k, a, 0)
+            }
+            if (photo && mode === 6 && d <= (cinematic ? 15 : 6) && k * 4.94 + 4.7 > pos[2])
+              submit(soffit, k, a, 0)
             if (mode >= 5 && d <= 2 && facing) submit(12, k, a, 0)
           }
           let l =
@@ -1644,6 +1725,7 @@ void main(){
           if (photo && mode === 6) {
             for (const base of [0, Math.PI]) {
               submit(d <= 3 ? risers : risers + 1, k, base, 0)
+              if (cinematic) submit(castings + (d <= 5 ? 6 : 7), k, base - (36.6 * Math.PI) / 180, 0)
             }
             if (k === 41) submit(crown, 42, 0, 0)
             if (k === -78) submit(crown + 1, -78, 0, 0)
@@ -1652,7 +1734,8 @@ void main(){
             else if (d >= 5) l = 3
             else if (d >= 3) l = 2
             else if (d > 0) l = d === 1 ? 1 : 2
-            if (d <= 2 && Math.abs(k) > 4) {
+            if (cinematic) l = d <= 4 ? 6 : d <= 9 ? 0 : d <= 16 ? 1 : d <= 25 ? 2 : 3
+            if (d <= 2 && (cinematic || Math.abs(k) > 4)) {
               const label = String(42 - k)
               submit(legend, k, ang, 0)
               for (let i = 0; i < label.length; i++) {
@@ -1664,20 +1747,31 @@ void main(){
           if (photo && mode === 6 && d <= 5) {
             // A return replaces the blank parapet at selected services stacks.
             // Leave the two bridge axes open, including their bell mouths.
-            for (const j of [1, 3, 6, 8, 11, 14, 16]) {
+            const returns = cinematic
+              ? [1, 2, 3, 4, 5, 7, 8, 10, 11, 13, 14, 16, 17]
+              : [1, 3, 6, 8, 11, 14, 16]
+            for (const j of returns) {
               if ((j + (Math.abs(k) % 2)) % 3 === 0) continue
               const stack = (j + 6 * k + 540) % 18
-              if ((stack * 11 + Math.floor(k / 3) + 72) % 7 < 2) continue
-              const style = (7 * stack + Math.floor(k / 2) + 48) % 3
+              if (cinematic) {
+                // Stagger replacement work in vertical banks. Respect the
+                // projecting windows and the two open bridge axes above.
+                const course = Math.floor((k + 2) / 5)
+                if ((stack * 19 + course * 3 + 140) % 11 < 4) continue
+              } else if ((stack * 11 + Math.floor(k / 3) + 72) % 7 < 2) continue
+              const style = (7 * stack + Math.floor(k / (cinematic ? 4 : 2)) + 48) % 3
               submit(bayStart + style, k, ang + (j * Math.PI) / 9, 0)
+              if (cinematic && (stack * 7 + k + 120) % 7 < 2)
+                submit(castings + 3 + style, k, ang + (j * Math.PI) / 9, 0)
             }
           }
           submit((Math.abs(k) % 2) + 1, k, k === 1 && mode < 5 ? 0 : ang, l)
         }
     }
-    for (let i = 3; i < 12; i++)
-      if (raw || Math.abs((i - 7) * 4.94 - pos[2]) < (mode === 3 ? 7 : mode === 2 ? 6 : 14))
-        submit(i, 0, 0, mode >= 2 && !cine ? 1 : 0)
+    if (!(cinematic && mode === 6))
+      for (let i = 3; i < 12; i++)
+        if (raw || Math.abs((i - 7) * 4.94 - pos[2]) < (mode === 3 ? 7 : mode === 2 ? 6 : 14))
+          submit(i, 0, 0, mode >= 2 && !cine ? 1 : 0)
     if (cine) finishStudio()
   }
   const sample = new Uint8Array(4)
@@ -1811,6 +1905,8 @@ void main(){
     }
     for (let m of sets) {
       let values = decode(m.encoded, m.count, 20, 'ATTRIBUTES')
+      const index = sets.indexOf(m)
+      if (cinematic && index >= 3 && index < 12) typeOnBoard(values, ((index - 7) * Math.PI * 2) / 3)
       buffer(gl.ARRAY_BUFFER, values)
       for (let l of m.lod) {
         gl.bindVertexArray((l.vao = gl.createVertexArray()))
@@ -2217,7 +2313,7 @@ void main(){
     canvas.onpointerdown = (e) => canvas.setPointerCapture(e.pointerId)
     canvas.onpointermove = (e) => {
       if (!busy && (canvas.hasPointerCapture(e.pointerId) || document.pointerLockElement === canvas)) {
-        yaw -= e.movementX * 0.003
+        yaw -= e.movementX * (cinematic ? -0.003 : 0.003)
         pitch = Math.max(-1.55, Math.min(1.55, pitch - e.movementY * 0.003))
         dirty = true
       }
@@ -2228,7 +2324,7 @@ void main(){
       last = t
       if (busy) return
       if (walker) {
-        if (walker.advance(dt, held, yaw, $('#bob').checked)) {
+        if (walker.advance(dt, held, yaw, $('#bob').checked, cinematic ? -1 : 1)) {
           pos = walker.eye()
           dirty = true
         }
