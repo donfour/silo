@@ -1,3 +1,5 @@
+import { firstVisitStore } from '../install.js'
+
 // Register the selected assets before sending any requests. Each logical
 // texture has one weight, even if a driver requires a second format.
 export function transfers(urls, sizes, report) {
@@ -25,6 +27,7 @@ export function transfers(urls, sizes, report) {
         if (!urls[file] || !sizes[file]) throw Error('Missing asset ' + file)
         // Native progress events avoid keeping additional response chunks
         // in JS while iOS is streaming a single texture at a time.
+        const store = firstVisitStore()
         const xhr = new XMLHttpRequest()
         const credit = (value) => {
           if (value <= credited) return
@@ -44,6 +47,7 @@ export function transfers(urls, sizes, report) {
         xhr.onload = () => {
           if (xhr.status !== 200 || !xhr.response) return fail()
           credit(weight)
+          store?.(xhr)
           resolve(type === 'blob' ? xhr.response : new Uint8Array(xhr.response))
         }
         xhr.send()

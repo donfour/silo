@@ -6,6 +6,16 @@
 
 An open-ended first-person walk through the bridges, galleries and double helix of a 120-level underground city. You start on the East 42 bridge facing the stairs. Follow either flight to the next landing, or cross a bridge to walk the outer gallery.
 
+## Install Silo
+
+Open [Silo](https://donfour.github.io/silo/) in your browser.
+
+- On iPhone or iPad, open Safari’s Share menu, choose **Add to Home Screen**, leave **Open as Web App** enabled if shown and tap **Add**. In compact Safari, tap **…** to find Share.
+- On Android, open Chrome’s **⋮** menu and choose **Add to Home screen** → **Install**.
+- On desktop, use the install icon in the Chrome or Edge address bar and choose to open in a window.
+
+Open Silo from its new icon while online and let the walk finish loading once. The app saves the files your device uses so it can reopen offline. Browsers can clear that storage when space runs low. Close all Silo tabs and windows to let a downloaded update take effect, then reopen online.
+
 ## Controls
 
 - **Desktop** · Click the scene once to capture the mouse. Move the mouse to look around, use **WASD** to walk and hold **Shift** to run. Press **Esc** to release the cursor and bring back the controls.
@@ -36,9 +46,12 @@ With the preview server running, open another terminal.
 ```sh
 npx playwright install chromium
 BASE=http://127.0.0.1:4173/ npm run test:browser
+BASE=http://127.0.0.1:4173/ npm run test:pwa
 ```
 
 The Playwright checks exercise loading progress, reduced motion, desktop and touch input, quality switching and old bookmarks. Screenshots go to `.local/walk/`. Set `CHROMIUM` to use a system browser. The mobile check emulates a touch device. Testing on physical phones is still needed to validate hardware memory limits.
+
+The production build includes a service worker scoped to the deployment directory. Serve it over HTTPS or on localhost. The PWA test checks installation requirements and compares online and offline frames with the HTTP cache disabled on the return visit. Run `npm run icons` to regenerate the home screen icons from the Silo mark.
 
 ## Loading speed
 

@@ -1,3 +1,4 @@
+import { registerApp } from './install.js'
 import { qualityMenu } from './quality-menu.js'
 import { beginLoad } from './ultra/load.js'
 import { controls } from './controls.js'
@@ -148,3 +149,5 @@ start().catch((error) => {
   console.error(error)
   fail('The stairwell could not load. Check your connection and try again.')
 })
+
+registerApp()

@@ -2,7 +2,7 @@
 // with gzip as Pages, then shape the whole connection (not each request).
 import { createServer } from 'node:http'
 import { extname, resolve, sep } from 'node:path'
-import { readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
@@ -20,6 +20,8 @@ const {
 } = process.env
 const root = resolve(BUILD)
 const mime = {
+  '.webmanifest': 'application/manifest+json',
+  '.png': 'image/png',
   '.html': 'text/html',
   '.js': 'application/javascript',
   '.css': 'text/css',
@@ -34,6 +36,9 @@ const files = new Map()
 for (const key of [
   'index.html',
   'favicon.svg',
+  ...(existsSync(root + '/sw.js')
+    ? ['sw.js', 'manifest.webmanifest', ...readdirSync(root + '/icons').map((f) => 'icons/' + f)]
+    : []),
   ...readdirSync(root + '/assets').map((f) => 'assets/' + f),
 ]) {
   const ext = extname(key)
