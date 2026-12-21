@@ -4,6 +4,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#101310" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Silo" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
     <title>Silo</title>
     <meta
       name="description"
@@ -24,8 +30,8 @@
     <noscript
       ><style>#meter{display:none}</style></noscript
     >
-    <script type="module" crossorigin src="./assets/index-XQEVkQKZ.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BbYR7Ty7.css">
+    <script type="module" crossorigin src="./assets/index-DDwnxlFq.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DLVpPJae.css">
   </head>
   <body>
     <canvas
@@ -66,9 +72,12 @@
       </div>
       <div id="guide">
         <button id="enter">Click to explore</button>
-        <span>WASD &nbsp; Walk</span>
-        <span>Shift &nbsp; Run</span>
-        <span>Esc &nbsp; Release</span>
+        <span class="command">
+          <span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
+          Walk
+        </span>
+        <span class="command"><kbd>Shift</kbd> Run</span>
+        <span class="command"><kbd>Esc</kbd> Exit</span>
       </div>
       <div id="stick">
         <i
@@ -86,5 +95,6 @@
         <span>Swipe to look</span>
       </div>
     </main>
+    <div id="exit-hint">Press <kbd>Esc</kbd> to escape</div>
   </body>
 </html>
