@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#141613" />
     <title>Deepwell Ultra · WebGL2</title>
     <link rel="icon" href="data:," />
-    <script type="module" crossorigin src="./assets/index-BPQr-cma.js"></script>
+    <script type="module" crossorigin src="./assets/index-D5PZMsAE.js"></script>
   </head>
   <body>
     <output hidden id="meter"></output><canvas style="display: block"></canvas>
@@ -59,14 +59,21 @@
           <button id="compare">Compare · B</button><button id="tune30">Find 30 fps</button
           ><button id="tune60">Find 60 fps</button>
         </div>
+        <section id="foot" hidden>
+          <button id="walkToggle">Walk from East 42 · F</button>
+          <label><input type="checkbox" id="bob" checked /> Head motion</label>
+        </section>
         <div id="stat" role="status"></div>
         <small
-          >Drag to look &nbsp; · &nbsp; WASD to fly &nbsp; · &nbsp; Q / E down / up &nbsp; · &nbsp; Shift
-          fast<br /><span id="compareHelp">B compares Ultra and Cinematic from the same position.</span
+          ><span id="motion"
+            >Drag to look &nbsp; · &nbsp; WASD to fly &nbsp; · &nbsp; Q / E down / up &nbsp; · &nbsp;
+            Shift fast</span
+          ><br /><span id="compareHelp">B compares Ultra and Cinematic from the same position.</span
           ><br />Press 1, 2 or 3 for a close look at the lamps, steps or landing.</small
         >
         <nav aria-label="More views">
-          <a href="?walk">Walk the city</a><a href="./compare.html">Compare with Blender</a>
+          <a id="east" href="?photo">Photo study</a><a href="?walk">Walk the city</a
+          ><a href="./compare.html">Compare with Blender</a>
         </nav>
       </main>
       <button id="eye" hidden>Show controls</button>
