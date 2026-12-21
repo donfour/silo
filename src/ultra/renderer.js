@@ -1,3 +1,4 @@
+import { sectionBaker, partition, visibility } from './cinematic/sections.js'
 import { section, sectionGLSL } from './cinematic/section.js'
 import { studies as newStudies } from './cinematic/studies.js'
 import { parts, typeOnBoard, setBack, circuitOutput } from './cinematic/modules.js'
@@ -961,7 +962,26 @@ void main(){
       gl.vertexAttribPointer(i, n, t, norm, 20, off)
       gl.enableVertexAttribArray(i)
     }
-    return { vao, ranges }
+    const lod = { vao, ranges }
+    if (cache && idx.length > 3000) {
+      const points = new Float32Array((buf.byteLength / 20) * 3)
+      const source = new Int16Array(buf.buffer, buf.byteOffset, buf.byteLength / 2)
+      for (let i = 0; i < points.length; i += 3) {
+        const j = (i / 3) * 10
+        points[i] = source[j] / 1300
+        points[i + 1] = source[j + 1] / 1300
+        points[i + 2] = source[j + 2] / 1300
+      }
+      lod.detail = partition(points, idx, ranges)
+      // Gallery accessories bypass the pier, bridge and stair deformations.
+      // Guard the infill inset and the lift on the upper handrail.
+      for (let i = 0; i < lod.detail.length; i += 8) {
+        lod.detail[i + 3] -= 0.015
+        lod.detail[i + 6] += 0.015
+        lod.detail[i + 7] += 0.114
+      }
+    }
+    return lod
   }
 
   // Scene assembly, camera and benchmarking
@@ -1352,6 +1372,29 @@ void main(){
     cams = [...cams, ...studies.map(aim)]
   }
   const wait = () => new Promise((resolve) => requestAnimationFrame(resolve))
+  const infill = `
+ rawP=p.xyz/1300.;
+ // Offset the concrete infill inside the flared balustrade, away from its visible face.
+ if((p.w==3.||p.w==4.)&&rawP.x>7.4&&rawP.x<17.47&&abs(rawP.y)>1.674&&abs(rawP.y)<3.41&&rawP.z>=-.485&&rawP.z<.003){
+  rawP.y-=sign(rawP.y)*.014;
+ }
+`
+  const deform = infill + sectionGLSL + PIERS
+  const cache = cinematic && !raw && !opt.has('uncached')
+  const selection = cache
+    ? visibility(gl, opt.has('singleDraw') ? null : gl.getExtension('WEBGL_multi_draw'))
+    : null
+  const cachedPosition = `
+ if(prepared!=0){
+   rawP=bakedPosition;
+   adjusted=prepared==2?bakedNormal:n.xy;
+ } else {
+   ${deform}
+ }`
+  const studioPosition = (material) =>
+    cinematic && material
+      ? 'vec3 rawP;vec2 adjusted;' + (cache ? cachedPosition : deform)
+      : 'vec3 rawP;' + infill
   function program(quick, fast = false, plain = false, studio = false, material = null) {
     let pg = gl.createProgram()
     for (let [type, src] of [
@@ -1361,18 +1404,15 @@ void main(){
           ? (material ? VERT.replace('300 es', '300 es\n#define EXTREME') : VERT)
               .replace(
                 'world=vec3(r*p.xy/1300.,p.z/1300.+rot.z);',
-                `
- vec3 rawP=p.xyz/1300.;
- // Offset the concrete infill inside the flared balustrade, away from its visible face.
- if((p.w==3.||p.w==4.)&&rawP.x>7.4&&rawP.x<17.47&&abs(rawP.y)>1.674&&abs(rawP.y)<3.41&&rawP.z>=-.485&&rawP.z<.003){
-  rawP.y-=sign(rawP.y)*.014;
- }
- ${cinematic && material ? sectionGLSL + PIERS : ''}
+                `${studioPosition(material)}
  world=vec3(r*rawP.xy,rawP.z+rot.z);`,
               )
               .replace(
                 'out vec2 tc;',
                 (cinematic && material ? 'uniform bool gallery,castPier;' : '') +
+                  (cache && material
+                    ? 'uniform int prepared;layout(location=4) in vec3 bakedPosition;layout(location=5) in vec2 bakedNormal;'
+                    : '') +
                   'out vec3 local;out vec2 tc;',
               )
               .replace(
@@ -1420,7 +1460,19 @@ void main(){
     gl.linkProgram(pg)
     if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(pg))
     const p = { pg }
-    for (let k of ['rot', 'eye', 'side', 'sky', 'fwd', 'zoom', 'amber', 'gallery', 'castPier', 'jitter'])
+    for (let k of [
+      'rot',
+      'eye',
+      'side',
+      'sky',
+      'fwd',
+      'zoom',
+      'amber',
+      'gallery',
+      'castPier',
+      'prepared',
+      'jitter',
+    ])
       p[k] = gl.getUniformLocation(pg, k)
     return p
   }
@@ -1560,6 +1612,17 @@ void main(){
     gl.uniform2f(p.zoom, sx, sy)
     gl.uniform1i(p.amber, mark === 2 || mark === 4)
     let planes = [fwd, add(fwd, side, sx), add(fwd, side, -sx), add(fwd, sky, sy), add(fwd, sky, -sy)]
+    const expanded = cinematic && mode === 6
+    const margins = planes.map((v) => (expanded ? -1.42 * Math.hypot(...v) : -0.04))
+    const optimized = cache && mode === 6
+    const clips = optimized
+      ? planes.map((v, i) => {
+          // Expand by one pixel of jitter in each direction and a millimetre for rounding.
+          const n = i === 0 ? v : add(v, fwd, 1 / (i < 3 ? canvas.width : canvas.height))
+          return [...n, 0.001 * Math.hypot(...n) - dot(pos, n)]
+        })
+      : null
+    let lastPier, lastGallery, lastPrepared, lastVAO
     calls = 0
     tri = 0
     function submit(idx, level, ang, detail) {
@@ -1567,40 +1630,58 @@ void main(){
         s = Math.sin(ang),
         dz = level * 4.94
       let lod = sets[idx].lod[detail]
-      if (cinematic && mode === 6) gl.uniform1i(p.castPier, idx === 1 || idx === 2)
-      if (mode >= 5)
-        gl.uniform1i(
-          p.gallery,
-          idx === 1 ||
-            idx === 2 ||
-            (idx >= covers && (idx < castings || idx >= castings + 3)) ||
-            (idx >= bayStart && idx < legend),
-        )
-      if (mode === 3) {
-        let need = detail === 5 || idx >= 3 ? progs[4] : progs[3]
-        if (p !== need) {
-          gl.useProgram(need.pg)
-          p = need
-          gl.uniform3fv(p.eye, pos)
-          gl.uniform3fv(p.side, side)
-          gl.uniform3fv(p.sky, sky)
-          gl.uniform3fv(p.fwd, fwd)
-          gl.uniform2f(p.zoom, sx, sy)
-          gl.uniform1i(p.amber, mark === 2 || mark === 4)
+      const row = idx === 0 ? (level + 78) % 6 : 0
+      const baked = optimized && lod.baked?.[row === 1 || row === 4 ? row : 0]
+      const pier = idx === 1 || idx === 2
+      const gallery =
+        pier ||
+        (idx >= covers && (idx < castings || idx >= castings + 3)) ||
+        (idx >= bayStart && idx < legend)
+      let bound = false
+      function bind() {
+        if (cinematic && mode === 6 && lastPier !== pier) gl.uniform1i(p.castPier, (lastPier = pier))
+        if (mode >= 5 && lastGallery !== gallery) gl.uniform1i(p.gallery, (lastGallery = gallery))
+        const prepared = baked ? (row === 1 || row === 4 ? 2 : 1) : 0
+        if (optimized && lastPrepared !== prepared) gl.uniform1i(p.prepared, (lastPrepared = prepared))
+        if (mode === 3) {
+          let need = detail === 5 || idx >= 3 ? progs[4] : progs[3]
+          if (p !== need) {
+            gl.useProgram(need.pg)
+            p = need
+            gl.uniform3fv(p.eye, pos)
+            gl.uniform3fv(p.side, side)
+            gl.uniform3fv(p.sky, sky)
+            gl.uniform3fv(p.fwd, fwd)
+            gl.uniform2f(p.zoom, sx, sy)
+            gl.uniform1i(p.amber, mark === 2 || mark === 4)
+          }
         }
+        const vao = baked ? baked.vao : mode >= 2 && !cine ? lod.fast : lod.vao
+        if (vao !== lastVAO) gl.bindVertexArray((lastVAO = vao))
+        gl.uniform3f(p.rot, c, s, dz)
+        bound = true
       }
-      gl.bindVertexArray(mode >= 2 && !cine ? lod.fast : lod.vao)
-      gl.uniform3f(p.rot, c, s, dz)
-      let fr = planes.map((v) => [
+      const groups = baked?.groups || (optimized && gallery && !pier && lod.detail)
+      if (groups) {
+        const triangles = selection.filter(groups, clips, c, s, dz)
+        if (!triangles) return
+        bind()
+        calls += selection.flush()
+        tri += triangles
+        return
+      }
+      let fr = planes.map((v, j) => [
         v[0] * c + v[1] * s,
         v[1] * c - v[0] * s,
         v[2],
         v[2] * dz - dot(pos, v),
+        margins[j],
       ])
       let first = -1,
         count = 0
       function flush() {
         if (!count) return
+        if (!bound) bind()
         gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, first * 4)
         calls++
         tri += count / 3
@@ -1609,13 +1690,9 @@ void main(){
       for (let [offset, n, a, b, z, x, y, h] of lod.ranges) {
         let reject = false
         // Expand the original survey bounds for the displaced slab and rail.
-        const expanded = cinematic && mode === 6
         if (!raw)
-          for (let [u, v, w, t] of fr) {
-            if (
-              u * (u < 0 ? a : x) + v * (v < 0 ? b : y) + w * (w < 0 ? z : h) + t <
-              (expanded ? -1.42 * Math.hypot(u, v, w) : -0.04)
-            ) {
+          for (let [u, v, w, t, margin] of fr) {
+            if (u * (u < 0 ? a : x) + v * (v < 0 ? b : y) + w * (w < 0 ? z : h) + t < margin) {
               reject = true
               break
             }
@@ -1919,22 +1996,60 @@ void main(){
       MeshoptDecoder.decodeGltfBuffer(dst, n, stride, file.subarray(off, off + len), type)
       return dst
     }
-    for (let m of sets) {
+    const baker = cache ? sectionBaker(gl, deform, false) : null
+    const fan = baker ? sectionBaker(gl, deform, true) : null
+    function geometry(vertices, ebo, baked = null, widened = false) {
+      const vao = gl.createVertexArray()
+      gl.bindVertexArray(vao)
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo)
+      gl.bindBuffer(gl.ARRAY_BUFFER, vertices)
+      for (let [i, n, type, norm, off] of [
+        [0, 4, gl.SHORT, false, 0],
+        [1, 3, gl.BYTE, true, 8],
+        [2, 2, gl.SHORT, false, 12],
+        [3, 4, gl.UNSIGNED_BYTE, true, 16],
+      ]) {
+        gl.vertexAttribPointer(i, n, type, norm, 20, off)
+        gl.enableVertexAttribArray(i)
+      }
+      if (baked) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, baked)
+        gl.vertexAttribPointer(4, 3, gl.FLOAT, false, widened ? 20 : 12, 0)
+        gl.enableVertexAttribArray(4)
+      }
+      if (widened) {
+        gl.vertexAttribPointer(5, 2, gl.FLOAT, false, 20, 12)
+        gl.enableVertexAttribArray(5)
+      }
+      return vao
+    }
+    for (const [index, m] of sets.entries()) {
       let values = decode(m.encoded, m.count, 20, 'ATTRIBUTES')
-      const index = sets.indexOf(m)
       if (cinematic && index >= 3 && index < 12) typeOnBoard(values, ((index - 7) * Math.PI * 2) / 3)
-      buffer(gl.ARRAY_BUFFER, values)
+      const vertices = buffer(gl.ARRAY_BUFFER, values)
+      const variants = []
       for (let l of m.lod) {
-        gl.bindVertexArray((l.vao = gl.createVertexArray()))
-        l.ebo = buffer(gl.ELEMENT_ARRAY_BUFFER, decode(l.encoded, l.count, 4, 'TRIANGLES'))
-        for (let [i, n, type, norm, off] of [
-          [0, 4, gl.SHORT, false, 0],
-          [1, 3, gl.BYTE, true, 8],
-          [2, 2, gl.SHORT, false, 12],
-          [3, 4, gl.UNSIGNED_BYTE, true, 16],
-        ]) {
-          gl.vertexAttribPointer(i, n, type, norm, 20, off)
-          gl.enableVertexAttribArray(i)
+        gl.bindVertexArray(null)
+        const decoded = decode(l.encoded, l.count, 4, 'TRIANGLES')
+        l.ebo = buffer(gl.ELEMENT_ARRAY_BUFFER, decoded)
+        l.vao = geometry(vertices, l.ebo)
+        if (baker && index < 3) {
+          if (l === m.lod[0]) {
+            for (const row of index === 0 ? [0, 1, 4] : [0]) {
+              const result = (row ? fan : baker)?.capture(l.vao, m.count, index !== 0, row)
+              if (result) {
+                vbo += result.data.byteLength
+                variants.push({ row, ...result })
+              }
+            }
+          }
+          l.baked = []
+          for (const { row, storage, data } of variants) {
+            l.baked[row] = {
+              vao: geometry(vertices, l.ebo, storage, !!row),
+              groups: partition(data, new Uint32Array(decoded.buffer), l.ranges, row ? 5 : 3),
+            }
+          }
         }
       }
       if (!raw) {
@@ -1953,6 +2068,8 @@ void main(){
         }
       }
     }
+    baker?.dispose()
+    fan?.dispose()
     if (!raw) {
       sets[0].lod.push(silhouette(true))
       ;[sets[0].lod[6], sets[0].lod[5]] = [sets[0].lod[5], sets[0].lod[6]]
@@ -2015,8 +2132,13 @@ void main(){
     if (qa) {
       window.trial.study = (pose, q, w, n = 1) => {
         const id = pose[2] < 0 ? 4 : 3
-        cams[id] = aim(pose)
-        return picture(id, q, w, n)
+        const saved = cams[id]
+        try {
+          cams[id] = aim(pose)
+          return picture(id, q, w, n)
+        } finally {
+          cams[id] = saved
+        }
       }
       return
     }

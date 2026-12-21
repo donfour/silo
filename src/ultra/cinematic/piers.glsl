@@ -40,7 +40,7 @@ if(!gallery && rawP.x>7.44 && abs(rawP.y)<2.64){
 
 // The passing bays open early on the ascent. Both ends are tangent
 // to the circular landing. Transfer services stay in survey coordinates.
-vec2 adjusted=n.xy;
+adjusted=n.xy;
 if(!gallery){
  float phi=atan(rawP.y,rawP.x);
  float f=clamp((phi-.34246818)/1.40945874,0.,1.);
