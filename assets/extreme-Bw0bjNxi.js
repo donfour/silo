@@ -187,9 +187,14 @@ void main(){
  float dist=length(p);
  float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+phase);
  // Sample the irradiance of the air, including lamps hidden behind the camera.
- float segment=min(dist,31.)/11.;
+#ifdef CINEMA
+ const int count=24;
+#else
+ const int count=11;
+#endif
+ float segment=min(dist,31.)/float(count);
  vec3 scatter=vec3(0.);
- for(int i=0;i<11;i++){
+ for(int i=0;i<count;i++){
   float t=(float(i)+.22+.56*noise)*segment;
   vec4 air=volume(eye+ray*t);
   scatter+=min(air.rgb,vec3(.88))*(.26+.74*smoothstep(.04,.47,air.a))*exp(-t*.033);
@@ -204,6 +209,9 @@ void main(){
   vec3 hit=eye+axes*p;
   float nearWeight=1.-smoothstep(11.,35.,dist);
   float ao=horizons(uv,p,n,noise);
+#ifdef CINEMA
+  ao=pow(max(ao,.001),1.44);
+#endif
   float key;
   float lit=contact(p,n,noise,key);
   visibility=mix(1.,(.18+.82*ao)*lit,nearWeight);
