@@ -124,6 +124,7 @@ async function start() {
     }
     const dt = Math.min(0.12, Math.max(0, (now - previous) * 0.001))
     previous = now
+    input.updateLook(dt)
     if (scene.move(dt, input.keys, input.stick)) dirty = true
     if (lastLevel !== scene.level) {
       lastLevel = scene.level

@@ -107,6 +107,8 @@ async function check(phone) {
     console.log(name, values.length, 'progress updates, first frame reached 100%')
     assert.equal(page.url(), new URL('./', BASE).href)
     assert.equal(await page.title(), 'Silo')
+    const hint = page.locator('#exit-hint')
+    assert.equal(await hint.isVisible(), false)
     const settings = page.locator('#settings')
     const menu = page.locator('#quality')
     const press = (item) => (phone ? item.tap() : item.click())
@@ -178,9 +180,19 @@ async function check(phone) {
       await choose('Best')
       await page.screenshot({ path: OUT + '/portrait.png' })
     } else {
+      assert.deepEqual(await page.locator('#guide kbd').allTextContents(), [
+        'W',
+        'A',
+        'S',
+        'D',
+        'Shift',
+        'Esc',
+      ])
       await page.locator('#enter').click()
-      await page.waitForFunction(() => document.body.classList.contains('exploring'))
-      assert.equal(await page.evaluate(() => document.pointerLockElement?.tagName), 'CANVAS')
+      await page.waitForFunction(() => document.pointerLockElement?.tagName === 'CANVAS')
+      await hint.waitFor()
+      assert.equal(await page.locator('#guide').isVisible(), false)
+      await page.screenshot({ path: OUT + '/exploring.png' })
       await page.mouse.move(640, 320)
       await page.mouse.move(720, 302)
       await changed('fwd')
@@ -194,9 +206,29 @@ async function check(phone) {
       await page.waitForFunction(
         () => !document.pointerLockElement && !document.body.classList.contains('exploring'),
       )
+      assert.equal(await hint.isVisible(), false)
+      // Simulate denied capture, including loss of mousemove events as the
+      // physical pointer crosses the top of the window.
+      await page.locator('canvas').evaluate((canvas) => {
+        canvas.requestPointerLock = () => Promise.reject(new DOMException('Denied', 'NotAllowedError'))
+      })
+      await page.locator('#enter').click()
+      await hint.waitFor()
+      await page.mouse.move(620, 48)
+      await page.mouse.move(620, -12)
+      const y = await page.evaluate(() => window.pose.fwd[1])
+      await page.waitForFunction((y) => window.pose.fwd[1] > y + 0.08, y, { timeout: 12000 })
+      await page.mouse.move(620, 320)
+      await page.locator('canvas').evaluate((canvas) => delete canvas.requestPointerLock)
+      await page.mouse.click(620, 320)
+      await page.waitForFunction(() => document.pointerLockElement?.tagName === 'CANVAS', null, {
+        timeout: 12000,
+      })
+      await page.keyboard.press('Escape')
+      await hint.waitFor({ state: 'hidden' })
       await choose('Best')
       assert.equal(await width(), best)
-      console.log(name, 'pointer lock, mouse look, WASD, Esc, Best restored')
+      console.log(name, 'pointer lock, mouse look, WASD, Esc, edge turning, recapture, Best restored')
     }
     assert.equal(await selected(), 'Best')
     assert.equal(await page.locator('canvas').evaluate((c) => c.getContext('webgl2').getError()), 0)

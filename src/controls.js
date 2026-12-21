@@ -7,30 +7,34 @@ export function controls(canvas, rotate, mobile) {
   const stick = { x: 0, y: 0 }
   let look = null,
     move = null,
-    freeMouse = false,
+    mode = 'idle',
     previous = null
+  const edge = { x: 0, y: 0 }
   const touch = (on) => root.classList.toggle('touch', on)
   touch(mobile || matchMedia('(pointer:coarse)').matches)
-  function exploring(on) {
-    root.classList.toggle('exploring', on)
-    document.querySelector('main').inert = on
+  function setMode(next) {
+    mode = next
+    const active = mode !== 'idle'
+    root.classList.toggle('exploring', active)
+    document.querySelector('main').inert = active
     previous = null
-    if (!on) {
-      freeMouse = false
-      keys.clear()
-    }
+    edge.x = edge.y = 0
+    if (!active) keys.clear()
   }
   function fallback() {
-    if (document.hidden || document.pointerLockElement === canvas) return
-    freeMouse = true
-    exploring(true)
+    // A rejected Promise and a pointerlockerror can both arrive for one
+    // request. Neither should re-enter Explore after Esc or a tab switch.
+    if (mode === 'pending' && !document.hidden && document.pointerLockElement !== canvas) setMode('free')
   }
   function capture() {
+    if (mode === 'pending' || document.pointerLockElement) return
     touch(false)
     canvas.focus({ preventScroll: true })
+    setMode('pending')
     if (!canvas.requestPointerLock) return fallback()
     try {
-      // Safari returns void while newer implementations return a Promise.
+      // Keep this call synchronous with the user gesture. Safari can return
+      // void while newer implementations return a Promise.
       canvas.requestPointerLock()?.catch(fallback)
     } catch {
       fallback()
@@ -39,25 +43,49 @@ export function controls(canvas, rotate, mobile) {
   enter.onclick = capture
   canvas.addEventListener('click', (e) => {
     if (e.pointerType === 'touch' || root.classList.contains('touch')) return
-    if (freeMouse) exploring(false)
-    else if (!document.pointerLockElement) capture()
+    // A click can regain native capture after a browser's post-Esc cooldown.
+    capture()
   })
   document.addEventListener('pointerlockerror', fallback)
   document.addEventListener('pointerlockchange', () => {
-    freeMouse = false
-    exploring(document.pointerLockElement === canvas)
+    if (document.pointerLockElement === canvas) {
+      if (mode === 'idle') document.exitPointerLock()
+      else setMode('locked')
+    } else if (mode === 'locked') setMode('idle')
   })
+
+  // Restricted webviews can deny pointer lock. Ramp up a continuous turn
+  // over the last 32 pixels so reaching an edge never clips mouse look.
+  function edgeSpeed(position, size) {
+    return (
+      Math.max(-1, Math.min(0, position / 32 - 1)) + Math.min(1, Math.max(0, (position - size) / 32 + 1))
+    )
+  }
+  function trackEdge(e) {
+    edge.x = edgeSpeed(e.clientX, innerWidth)
+    edge.y = edgeSpeed(e.clientY, innerHeight)
+  }
+  function updateLook(dt) {
+    if (mode === 'free' && (edge.x || edge.y)) rotate(edge.x * 1.5 * dt, edge.y * 1.5 * dt)
+  }
   document.addEventListener('mousemove', (e) => {
     if (document.pointerLockElement === canvas) rotate(e.movementX * 0.003, e.movementY * 0.003)
-    else if (freeMouse) {
+    else if (mode === 'free') {
       if (previous) rotate((e.clientX - previous.x) * 0.003, (e.clientY - previous.y) * 0.003)
       previous = { x: e.clientX, y: e.clientY }
+      trackEdge(e)
     }
+  })
+  document.documentElement.addEventListener('mouseleave', (e) => {
+    if (mode !== 'free') return
+    trackEdge(e)
+    // Re-entering the window at a different point must not snap the camera.
+    previous = null
   })
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Escape') {
       if (document.pointerLockElement) document.exitPointerLock()
-      exploring(false)
+      setMode('idle')
     }
     if (e.altKey || e.metaKey || e.ctrlKey) return
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight'].includes(e.code)) keys.add(e.code)
@@ -73,7 +101,7 @@ export function controls(canvas, rotate, mobile) {
     keys.clear()
     look = null
     releasePad()
-    if (freeMouse) exploring(false)
+    if (mode !== 'locked') setMode('idle')
   }
   window.addEventListener('blur', clear)
   document.addEventListener('visibilitychange', clear)
@@ -121,5 +149,5 @@ export function controls(canvas, rotate, mobile) {
   canvas.addEventListener('lostpointercapture', (e) => {
     if (e.pointerId === look?.id) look = null
   })
-  return { keys, stick }
+  return { keys, stick, updateLook }
 }

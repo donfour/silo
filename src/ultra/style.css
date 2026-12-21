@@ -382,11 +382,54 @@ main .logo::before {
   left: var(--left);
   right: var(--right);
   bottom: var(--bottom);
-  gap: clamp(16px, 5vmin, 66px);
-  font: 500 clamp(12px, 2.14vmin, 17px)/1.4 var(--mono);
+  gap: clamp(18px, 3.8vmin, 52px);
+  font: 500 clamp(12px, min(2.14vmin, 1.55vw), 17px)/1.4 var(--mono);
   text-transform: uppercase;
   letter-spacing: 0.09em;
   text-shadow: 0 0 6px #000;
+}
+.command,
+.keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65em;
+}
+.keys {
+  gap: 0.22em;
+}
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.95em;
+  height: 1.95em;
+  padding: 0 0.58em;
+  border-radius: 0.46em;
+  background: #30312eef;
+  box-shadow:
+    inset 0 0 0 1px #fff2,
+    inset 0 -2px 0 #0003,
+    0 1px 3px #0006;
+  font: 500 1em/1 var(--mono);
+  letter-spacing: normal;
+  text-transform: none;
+  text-shadow: none;
+}
+#exit-hint {
+  display: none;
+  position: fixed;
+  right: max(22px, 3vmin, env(safe-area-inset-right));
+  bottom: max(18px, 3vmin, env(safe-area-inset-bottom));
+  pointer-events: none;
+  font: 500 clamp(12px, 1.55vmin, 14px)/1.4 var(--mono);
+  color: #f5eed5ed;
+  text-shadow:
+    0 1px 3px #000,
+    0 0 6px #000;
+}
+.exploring:not(.touch) #exit-hint {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
 }
 #enter {
   margin: -12px auto -12px 0;
@@ -462,16 +505,25 @@ main .logo::before {
 .touched #swipe {
   opacity: 0;
 }
-@media (max-width: 680px) {
+@media (max-width: 745px) {
   #guide {
     flex-wrap: wrap;
     justify-content: center;
-    gap: 8px 18px;
+    gap: 12px clamp(9px, 3vw, 18px);
     font-size: 11px;
   }
   #enter {
     width: 100%;
     text-align: center;
+  }
+}
+@media (max-width: 350px) {
+  #guide {
+    left: 12px;
+    right: 12px;
+  }
+  .command {
+    gap: 0.4em;
   }
 }
 @media (orientation: landscape) and (max-height: 540px) {

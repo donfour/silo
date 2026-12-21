@@ -22,7 +22,7 @@ Open Silo from its new icon while online and let the walk finish loading once. T
 - **Touch** · Drag the four arrows at bottom left to move and swipe the scene to look around. Both controls work together.
 - **Quality** · Open the sliders at the top right to change quality. Every visit starts on **Best** using Cinematic+. Choose **Medium** or **Low** for a lighter rendering load. Changing quality keeps your position.
 
-The walk needs a recent WebGL2 browser. If the browser blocks pointer lock, mouse movement still turns the camera within the window. Click again or press Esc to return to the controls.
+The walk needs a recent WebGL2 browser. If the browser blocks mouse capture, move the pointer to a window edge to keep turning. Move it back in to stop, or click the scene again to retry capture. Press **Esc** to leave Explore.
 
 ## Run locally
 

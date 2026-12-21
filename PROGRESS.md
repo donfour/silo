@@ -139,3 +139,9 @@ Two cold runs per profile on a shared 20 Mbps simulated link reduced mean start 
 Added a standalone manifest, iOS metadata and regular and maskable icons. A build-generated service worker caches the opening screen, reuses unchanged hashed assets across releases and stores only the graphics files selected by the device. Early downloads enter the same cache without another request.
 
 On a local production build served under `/silo/`, Chromium accepted the manifest and launched the installed app with its windowed setting enabled. Desktop and mobile Chromium profiles reopened offline with the same first frame as the previous build. A phone-sized WebKit profile also opened online and offline. These software-rendered tests do not exercise the native iOS Share menu or device storage limits.
+
+## Desktop mouse and key hints
+
+When a browser denied pointer lock the hidden cursor stopped steering at the edge of the viewport. Reproduced this by moving the pointer above the window with capture denied. The fallback now continues turning at the edge, resets the pointer reference on re-entry and accepts a fresh click to retry capture. Esc closes Explore in either mode. The guide distinguishes individual keys from actions, and a small Esc reminder remains in the corner while exploring with a mouse.
+
+Chromium passed native capture, denied capture at the top edge, recapture, movement, escape and simultaneous touch controls. The installed window also captured and released the mouse. Inspected the two desktop overlays and checked the guide for overflow from 320 to 1920 pixels wide. A page cannot confine the operating system cursor when the browser denies pointer lock.

@@ -75,9 +75,12 @@
       </div>
       <div id="guide">
         <button id="enter">Click to explore</button>
-        <span>WASD &nbsp; Walk</span>
-        <span>Shift &nbsp; Run</span>
-        <span>Esc &nbsp; Release</span>
+        <span class="command">
+          <span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
+          Walk
+        </span>
+        <span class="command"><kbd>Shift</kbd> Run</span>
+        <span class="command"><kbd>Esc</kbd> Exit</span>
       </div>
       <div id="stick">
         <i
@@ -95,6 +98,7 @@
         <span>Swipe to look</span>
       </div>
     </main>
+    <div id="exit-hint">Press <kbd>Esc</kbd> to escape</div>
     <script type="module" src="/src/entry.js"></script>
   </body>
 </html>
