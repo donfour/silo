@@ -22,16 +22,15 @@ for (let k = -4; k <= 4; k++) {
   assert.ok(Math.abs(y / 1300 - 1.3) < 0.002)
   assert.ok(y > coords[11] * c - coords[10] * s)
 }
-const w = new Walker(true)
+const w = new Walker()
 const stationary = w.eye()
-for (const cinematic of [true, false, true]) {
-  w.cinema = cinematic
+for (let frame = 0; frame < 3; frame++) {
   w.move(0, 0)
   assert.deepEqual(w.eye(), stationary)
 }
 w.y = 0
 const start = w.eye()
-for (let i = 0; i < 30; i++) w.advance(1 / 60, new Set(['KeyD']), Math.PI, false, -1)
+for (let i = 0; i < 30; i++) w.advance(1 / 60, new Set(['KeyD']), Math.PI)
 assert.ok(w.eye()[1] < start[1] - 0.34)
 const data = gunzipSync(readFileSync(new URL('../src/ultra/cinematic/joinery.bin', import.meta.url)))
 let at = 0,
@@ -71,7 +70,7 @@ for (const winding of [0, Math.PI]) {
     const flight = (2 * Math.PI) / 3 - 2 * pad
     for (const f of [0.12, 0.29, 0.43, 0.65, 0.91]) {
       const angle = landing + pad + f * flight
-      const player = new Walker(true)
+      const player = new Walker()
       player.level = level + Math.round(f)
       player.x = 6 * Math.cos(angle)
       player.y = 6 * Math.sin(angle)

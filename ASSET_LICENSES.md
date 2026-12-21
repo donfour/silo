@@ -1,6 +1,8 @@
 # Asset provenance
 
-The distributed models and material maps are derivative files from [Poly Haven](https://polyhaven.com/license), released under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/). The table credits the upstream contributors. The exact download locations and MD5 digests are in [the source manifest](references/assets.json). Local build caches and unprocessed source downloads are excluded from the release.
+## Offline generator
+
+The original generator’s models and material maps are derivative files from [Poly Haven](https://polyhaven.com/license), released under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/). The table credits the upstream contributors. The exact download locations and MD5 digests are in [the source manifest](references/assets.json). Local build caches and unprocessed source downloads are excluded from the release.
 
 | Asset | Contributor | Use |
 | --- | --- | --- |
@@ -25,37 +27,37 @@ The distributed models and material maps are derivative files from [Poly Haven](
 | [Painted Wooden Chair 02](https://polyhaven.com/a/painted_wooden_chair_02) | Kirill Sannikov | GLB prop |
 | [Portable Welding Cart](https://polyhaven.com/a/portable_welding_cart) | Georgii Gorbunov | GLB prop |
 
-The supplied engine generates the geometry, procedural wear, sign graphics, steam, dust and oscillator audio. The bay lightmap is an original Cycles render. Apple and architectural references are research sources only. There are no show stills, recordings, paid images or third-party splats in the build. Optional supplied assets require independent license review.
+## Live walk
 
-[Third-party notices](public/THIRD_PARTY.txt) accompany the runtime. Three.js, Spark and meshoptimizer are MIT licensed. Rapier and the Basis Universal transcoder use Apache 2.0. Postprocessing uses zlib. Lucide carries ISC and MIT notices. Manrope, Barlow Condensed and IBM Plex Mono come from Fontsource under the SIL Open Font License. Development tools retain their own licenses in the installed packages.
+The share preview is an original WebGL render from the East 42 bridge.
 
 Both staircases and the gallery fittings are procedural geometry authored for Deepwell. The two Apple TV+ stills linked in the [comparison notes](references/studies.md) belong to their respective rights holders and are excluded from the source archive and runtime assets.
 
 The level markers, bridge webs, stair hardware and residential trim are generated locally for this project. The separate visual review uses reduced photographs with attribution for direct comparison. It is outside the game and the source distribution.
 
-## Ultra viewer and comparison
+## Base meshes and surfaces
 
-The geometry in `src/ultra/scene/compact.bin` and the matched comparison images in `public/compare.html` come from the original Deepwell Blender study and its WebGL viewers. The lightmaps and reflection probes are Cycles bakes. The grading table was generated from Blender’s AgX transform. Meshoptimizer decodes the geometry in the browser. Its MIT notice is in [THIRD_PARTY.txt](public/THIRD_PARTY.txt).
+The geometry in `src/ultra/scene/compact.bin` comes from the original Deepwell Blender study and its WebGL viewers. The lightmaps and reflection probes are Cycles bakes. The grading table was generated from Blender’s AgX transform. Meshoptimizer decodes the geometry in the browser. Its MIT notice is in [THIRD_PARTY.txt](public/THIRD_PARTY.txt).
 
-The maps in `src/ultra/scene` are derived from the following [Poly Haven CC0 scans](https://polyhaven.com/license). The c and n pairs supply base color, normal and roughness layers. The hd, ultra and normal maps provide additional resolution.
+The maps in `src/ultra/scene` are derived from the following [Poly Haven CC0 scans](https://polyhaven.com/license). The c and n pairs supply base color, normal and roughness layers. The ultra and normal maps provide additional resolution.
 
 | Layers | Source |
 | --- | --- |
-| c0, n0, hd0, ultra0, normal0 | [Concrete Wall 009](https://polyhaven.com/a/concrete_wall_009) |
+| c0, n0, ultra0, normal0 | [Concrete Wall 009](https://polyhaven.com/a/concrete_wall_009) |
 | c1, n1 | [Concrete Wall 006](https://polyhaven.com/a/concrete_wall_006) |
-| c2, n2, hd1, ultra1, normal1 | [Concrete Wall 007](https://polyhaven.com/a/concrete_wall_007) |
-| c3, n3, hd2, ultra2, normal2 | [Dirty Concrete](https://polyhaven.com/a/dirty_concrete) |
+| c2, n2, ultra1, normal1 | [Concrete Wall 007](https://polyhaven.com/a/concrete_wall_007) |
+| c3, n3, ultra2, normal2 | [Dirty Concrete](https://polyhaven.com/a/dirty_concrete) |
 | c4, n4 | [Scuffed Cement](https://polyhaven.com/a/scuffed_cement) |
-| c5, n5, hd3, ultra3, normal3 | [Metal Plate 02](https://polyhaven.com/a/metal_plate_02) |
+| c5, n5, ultra3, normal3 | [Metal Plate 02](https://polyhaven.com/a/metal_plate_02) |
 | c6, n6 | [Green Metal Rust](https://polyhaven.com/a/green_metal_rust) |
 
-## Extreme preset
+## Height maps and indirect light
 
 The WebP height layers in `src/ultra/extreme/relief.webp` are derived from the CC0 displacement scans for Concrete Wall 009, Concrete Wall 007, Dirty Concrete and Metal Plate 02 linked above. [The download script](scripts/extreme/relief.py) records each source and SHA-256 checksum. The radiance and distance volume in `src/ultra/extreme/field.bin` is generated from the Deepwell meshes using [Intel Embree](https://github.com/RenderKit/embree) (Apache-2.0) offline. The viewer ships the baked data and does not redistribute the Embree library.
 
 ## Photo staircase
 
-The Photo viewer reuses the Ultra scans and Extreme fields. The new gallery and lightwell modules, extruded wayfinding, three-dimensional lamp assemblies, arched service covers and derived light atlas were made for this project with Blender and Cycles. The lettering uses [DejaVu Sans Condensed Bold](https://dejavu-fonts.github.io/). See the [font license notice](public/DejaVu-NOTICE.txt). No font file is needed in the browser.
+The new gallery and lightwell modules, extruded wayfinding, three-dimensional lamp assemblies, arched service covers and derived light atlas were made for this project with Blender and Cycles. The lettering uses [DejaVu Sans Condensed Bold](https://dejavu-fonts.github.io/). See the [font license notice](public/DejaVu-NOTICE.txt). No font file is needed in the browser.
 
 The two Apple TV production images linked in [the camera studies](references/studies.md) serve as visual references only. Their pixels are excluded from the shipped assets, runtime and public screenshot gallery. No paid generation service is required.
 

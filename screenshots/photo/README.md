@@ -1,7 +1,5 @@
 # East 42 · Browser captures
 
-[Walk the staircase](https://donfour.github.io/silo/?photo&ground) · [Camera marks and reproduction](../../scripts/photo/README.md) · [Photographic references](../../references/studies.md)
-
 All images here were captured in Chromium from the live WebGL2 renderer. The comparison uses the original Extreme shading and the new Photo version at the same camera positions. The two production stills were used for private visual review only.
 
 [![Original Extreme and new Photo captures](comparison.jpg)](comparison.jpg)

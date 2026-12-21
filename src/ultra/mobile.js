@@ -6,9 +6,8 @@ export function appleMobile(nav) {
 
 // Keep desktop and phone resources independent. In particular a touchscreen
 // laptop or a narrow desktop window must still get the original materials.
-export function mobileProfile(query, nav) {
-  if (query.get('mobile') === '0') return false
-  return query.has('mobile') || query.has('safe') || /Android/.test(nav.userAgent) || appleMobile(nav)
+export function mobileProfile(nav) {
+  return /Android/.test(nav.userAgent) || appleMobile(nav)
 }
 
 // The packer emits little-endian KTX1, one ASTC 4x4 face per layer. Validate
@@ -73,26 +72,4 @@ export async function materialArray(gl, extension, source, size, configure) {
     gl.deleteTexture(texture)
     throw e
   }
-}
-
-// WebKit can terminate the page without firing a context loss event.
-// Preserve the short progress report in this tab and, for ten minutes,
-// independently of the tab. Storage may be denied in private browsing.
-export function benchmarkMarker(view) {
-  const key = 'deepwell:mobile:benchmark:v1'
-  for (const name of ['sessionStorage', 'localStorage']) {
-    try {
-      const storage = window[name]
-      if (view === undefined) {
-        const state = JSON.parse(storage.getItem(key))
-        if (typeof state?.view === 'string' && Date.now() - state.time < 10 * 60 * 1000)
-          return state.view
-        if (state) storage.removeItem(key)
-      } else if (view === null) storage.removeItem(key)
-      else storage.setItem(key, JSON.stringify({ view, time: Date.now() }))
-    } catch {
-      // Try the other store if the browser denied this one.
-    }
-  }
-  return null
 }

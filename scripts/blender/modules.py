@@ -59,6 +59,7 @@ node=mat.node_tree.nodes.new('ShaderNodeTexImage')
 node.image=image
 mat.node_tree.nodes.active=node
 bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT','INDIRECT'},margin=1)
-image.filepath_raw=str(root/'public/assets/lightmaps/arcade.png')
+(root/'.local/assets/lightmaps').mkdir(parents=True, exist_ok=True)
+image.filepath_raw=str(root/'.local/assets/lightmaps/arcade.png')
 image.file_format='PNG'
 image.save()

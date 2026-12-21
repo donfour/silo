@@ -7,9 +7,7 @@ in vec2 tc;
 in vec4 irradiance;
 flat in int M;
 layout(location=0) out vec4 result;
-#ifdef EXTREME
 // EXTREME_MATERIAL
-#endif
 uniform sampler2DArray scans,largeMaps,surfaceMaps,probes;
 uniform sampler2D bounce,drum;
 uniform vec3 rot;
@@ -179,11 +177,7 @@ vec3 well(vec3 n,float r,float ao){
 }
 // CINEMATIC_FIXTURES
 void main(){
-#ifdef PHOTO
  float deep=smoothstep(2.8,13.1,-eye.z);
-#else
- float deep=amber?1.:0.;
-#endif
  int m=clamp(M,0,25);
  vec3 path=world-eye;
  float d=max(length(path),.001),r=length(local.xy);
@@ -192,9 +186,7 @@ void main(){
  float az=atan(local.y,local.x);
  float ao=irradiance.a;
  vec3 c;
-#ifdef EXTREME
  surface=vec4(0.);
-#endif
  if(m<14){
   float k=float(layer[m]);
   vec2 st=tc/a.a;
@@ -207,7 +199,6 @@ void main(){
    st+=fract(stepIndex*vec2(.618034,.307692)+rot.z*vec2(.117,.263));
   }
   if(m==9)st=st*.69+vec2(.19,.136);
-#ifdef PHOTO
   // No mirrored normals. Translate and quarter-turn UV gradients with each
   // form or tread. Mask boundaries coincide with concrete module joints.
   vec2 bay=bayId(world,18.,.01);
@@ -222,12 +213,9 @@ void main(){
     if(seed>.5){ st=vec2(-st.y,st.x);dx=vec2(-dx.y,dx.x);dy=vec2(-dy.y,dy.x); }
   }
   st+=fract(vec2(seed*5.11,seed*8.61));
-#endif
   float hd=k==0.?0.:k==2.?1.:k==3.?2.:k==5.?3.:-1.;
-#ifdef EXTREME
   float cavity;
   st=reliefUV(st,hd,dx,dy,dFdx(world),dFdy(world),view,normalize(N),d,cavity);
-#endif
   vec3 tex=hd>=0.?textureGrad(largeMaps,vec3(st,hd),dx,dy).rgb:textureGrad(scans,vec3(st,k),dx,dy).rgb;
   vec3 nr;
   if(hd>=0.){
@@ -336,7 +324,6 @@ void main(){
    b+=deep*vec3(3.95,3.09,2.57)*radiance;
    if(gallery&&r>13.59&&r<15.32&&m==0)b+=deep*vec3(.26,.205,.16)*(.26+.74*max(0.,dot(baseN.xy,-world.xy/r)));
   }
-#ifdef PHOTO
   // Dust in recesses, washed-out mineral trails below pour joints, rubbed
   // brass on contact surfaces. Coarse staining follows structural drainage.
   if(m<6){
@@ -379,7 +366,6 @@ void main(){
     gloss=mix(.36+.14*grain,.78,rub);
     alb*=mix(vec3(.52,.61,.53),vec3(1.24,1.08,.87),rub);
   }
-#endif
   // Filter the specular lobe on cylindrical trim below a pixel in width.
   float curve=clamp(.5*length(fwidth(baseN)),0.,1.);
   float specWeight=1.-.58*smoothstep(.025,.335,curve);
@@ -395,31 +381,25 @@ void main(){
   if(m==12)c*=.41;
   if(m==5)c+=vec3(.04,.036,.03);
   if(m==7||m==6)c+=vec3(.003,.004,.005);
-#ifdef EXTREME
   // Linear reflectivity and gloss. Unlit emitters leave this attachment at zero.
   float reflectance=m==6?.82:m==9?.31:m==7?.51:m==10?.62:m==8?.49:
     m==4?.148:m==5?.27:m<4?.063:.018;
   surface=vec4(encodeNormal(n),gloss,reflectance);
-#ifdef PHOTO
   if(tread){
     if(m>=5){c=.36*c+vec3(.022,.026,.028)*ao;surface.w*=.15;}
     else c+=vec3(.022,.031,.035)*(.46+.54*ao);
   }
-#endif
   c*=cavity;
   // Keep a fraction of probe light in reserve for the traced lobe.
   c-=min(.43*c,refl*(.17+.18*metal));
   if(m==9)c*=vec3(.91,.94,1.);
-#ifdef PHOTO
   if(m==9&&r<4.6)surface.w*=.29+.62*seed;
   if(tread&&m==4)c*=.85;
   if(!gallery && r>4.21 && r<7.71 && az>A && az<B && (m==7||m==12||m==6) && abs(local.z-H*(az-A)/W)<.21){
     c+=vec3(.018,.024,.028)*(.75+.45*seed);
   }
-#endif
   if(m==6||m==7)c*=vec3(.90,.94,.98);
   if(m==4)c*=1.+.12*smoothstep(.38,.62,gloss);
-#endif
   if(m==13)c=a.rgb*1.72*(.71+.46*filth);
  }else if(m<=18){
   vec2 uv=vec2(world.x+world.y,world.z);
@@ -445,9 +425,7 @@ void main(){
   float gleam=texture(scans,vec3(tc*.18,1.)).g;
   c+=vec3(.018,.04,.052)*(.51+.53*cos(world.z*6.1))*(.33+1.42*gleam);
   c+=lighting(world,normalize(N),view,.43,.26,.83,m)*.38;
-#ifdef EXTREME
   surface=vec4(encodeNormal(normalize(N)),.76,.52);
-#endif
  }
  if(r<7.79&&m<=9&&m!=2&&az>.299&&az<1.786){
   float t=28.*((az-A)/W);
@@ -468,7 +446,6 @@ void main(){
   float a=1.-smoothstep(0.,1.,abs(level));
   c*=mix(vec3(.575,.686,.761),vec3(1.),a);
  }
-#ifdef PHOTO
  // Reduce sky leakage below the loaded bridges. The ring diffusers light the
  // returns and fittings, not the entire shaft between them.
  if(m<14){
@@ -508,12 +485,7 @@ void main(){
  }
  if(m==16){
    float dirt=texture(scans,vec3(world.xz*.36,1.)).g;
-#ifdef CINEMA
    c=opalLamp(world,normalize(N),view,d,deep);
-#else
-   c=diffuser(world,normalize(N),view,.77*dirt+.13);
-   c*=1.+2.16*smoothstep(13.,78.,d);
-#endif
  }
  // Project soft light across the whole tread, including the recess below
  // the nosing and its backing strip. Preserve the two polished footpaths.
@@ -573,7 +545,6 @@ void main(){
    float rub=patinaAt(vec2(tc.x*7.4,tc.y*3.6));
    c+=vec3(.095,.077,.055)*top*rail*(.27+.73*rub);
  }
-#ifdef CINEMA
  if(m==14 && r<4.7){
    float lampID=serial(bayId(world,18.,.0)+8.312);
    float soil=patinaAt(vec2(atan(world.y,world.x)*123.,world.z*6.9));
@@ -598,7 +569,6 @@ void main(){
    float bounce=exp(-sq((ht+.333)*3.3));
    c+=vec3(.064,.051,.041)*deep*bounce*smoothstep(7.5,7.99,r);
  }
-#endif
  if(m==14)c*=.825;
  if(gallery && m==14 && world.z>208.){
     // The last ducts lead to a glazing ring 12 m out from the centre.
@@ -650,10 +620,8 @@ void main(){
     float lip=abs(mod(world.z+H*.5,H)-H*.5);
     c+=vec3(.024,.027,.028)*exp(-1.66*max(lip-.46,0.))*(.43+.57*ao);
  }
-#endif
  // CINEMATIC_TRANSPORT
  if(m<14)c=mix(c,mix(c,dot(c,vec3(.3,.56,.14))*vec3(1.,.847,.693),.83)*.85,deep);
-#ifdef CINEMA
  if(gallery && deep>.001 && m<14 && r>16.75){
    // Cool light leaking from an open service bay onto one side of a
    // slab. Adjacent bays remain occluded by the concrete blades.
@@ -680,26 +648,16 @@ void main(){
     c+=vec3(.072,.096,.117)*exp(-sq(under*2.26))*bank*deep*(.32+.68*ao);
  }
  if(m==16)c*=.97+deep*(.19+.53*smoothstep(18.,42.,d));
-#endif
  vec3 fogColor=amber?vec3(.107,.087,.069):vec3(.070,.121,.18);
-#ifdef PHOTO
  fogColor=mix(vec3(.059,.113,.143),vec3(.056,.049,.044),deep);
  if(r>17.&&m<14&&deep>0.){
    float under=abs(mod(world.z+.79+H*.5,H)-H*.5);
    c+=deep*vec3(.059,.058,.058)*exp(-2.1*under)*(.5+.5*ao);
  }
-#endif
  float fog=1.-exp(-max(0.,d-1.6)*(amber?.0108:.0087)*(1.+.11*abs(view.z)));
-#ifdef PHOTO
- #ifdef CINEMA
  fog=1.-exp(-max(0.,d-1.3)*mix(.0151,.0094,deep));
-#else
- fog=1.-exp(-max(0.,d-1.3)*mix(.0172,.0106,deep));
-#endif
  // Air light around the high return gallery, with a cool leaking strip along the perimeter.
  fogColor+=smoothstep(42.,110.,d)*vec3(.006,.005,.004)*deep;
-#endif
-#ifdef PHOTO
  if(m>=14 && m<=17)fog*=1.-.71*smoothstep(17.,67.,d);
  if(m<14 && deep>0.){
    float band=abs(mod(world.z+H*.5,H)-H*.5);
@@ -707,9 +665,6 @@ void main(){
    fog*=1.-.51*smoothstep(31.,92.,d);
  }
  c=mix(c,fogColor,fog);c*=1.-deep*.135*smoothstep(18.,107.,d);
-#else
- c=mix(c,fogColor,fog);c*=1.-deep*.38*smoothstep(18.,99.,d);
-#endif
  // The fourth-root encoding preserves highlights in a portable 8-bit MSAA buffer.
  if(gallery&&m==0&&r>13.59&&r<15.32){
   float nearBand=abs(mod(world.z+H*.5,H)-H*.5);

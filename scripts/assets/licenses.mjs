@@ -1,18 +1,5 @@
-import { readFileSync, writeFileSync } from 'node:fs'
-const list = [
-  'three/LICENSE',
-  '@dimforge/rapier3d-compat/LICENSE',
-  '@sparkjsdev/spark/LICENSE',
-  'postprocessing/LICENSE.md',
-  'lucide/LICENSE',
-  'meshoptimizer/LICENSE.md',
-  '@fontsource/ibm-plex-mono/LICENSE',
-  '@fontsource/barlow-condensed/LICENSE',
-  '@fontsource-variable/manrope/LICENSE',
-]
-const parts = list.map((file) => file + '\n\n' + readFileSync('node_modules/' + file, 'utf8'))
-parts.push(
-  'Basis Universal transcoder — Copyright 2019-2022 Binomial LLC. Apache License 2.0.\n\n' +
-    readFileSync('node_modules/@dimforge/rapier3d-compat/LICENSE', 'utf8'),
-)
-writeFileSync('public/THIRD_PARTY.txt', parts.join('\n\n-----------------------------------\n\n'))
+import { copyFileSync } from 'node:fs'
+
+// The live application embeds the meshoptimizer decoder. Other build tools
+// and the offline generator are not shipped to visitors.
+copyFileSync('node_modules/meshoptimizer/LICENSE.md', 'public/THIRD_PARTY.txt')

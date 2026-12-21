@@ -1,0 +1,145 @@
+// Run against a built preview. Read real camera uniforms without putting a
+// debug API or a second camera in the published walk.
+import { chromium, webkit } from 'playwright'
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+const { BASE = 'http://localhost:4173/', OUT = '.local/walk', MESA, CHROMIUM, WK, DEVICE } = process.env
+await mkdir(OUT, { recursive: true })
+const args = MESA
+  ? ['--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist']
+  : ['--enable-unsafe-swiftshader']
+async function check(phone) {
+  const name = phone ? 'phone' : 'desktop'
+  const browser =
+    phone && WK
+      ? await webkit.launch({ executablePath: WK })
+      : await chromium.launch({ executablePath: CHROMIUM, args })
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 1280, height: 640 },
+      ...(phone && {
+        userAgent:
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1',
+        isMobile: true,
+        hasTouch: true,
+      }),
+    })
+    page.setDefaultTimeout(180000)
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    page.on('response', (r) => {
+      if (r.status() >= 400) errors.push(r.status() + ' ' + r.url())
+    })
+    page.on('console', (e) => {
+      if (e.type() === 'error') errors.push(e.text().slice(-300))
+    })
+    await page.addInitScript(() => {
+      const gl = WebGL2RenderingContext.prototype
+      const { getUniformLocation, uniform3fv } = gl
+      const map = new WeakMap()
+      window.pose = {}
+      gl.getUniformLocation = function (program, name) {
+        const loc = getUniformLocation.call(this, program, name)
+        if (loc && (name === 'eye' || name === 'fwd')) map.set(loc, name)
+        return loc
+      }
+      gl.uniform3fv = function (loc, value, ...args) {
+        if (map.has(loc)) window.pose[map.get(loc)] = Array.from(value)
+        return uniform3fv.call(this, loc, value, ...args)
+      }
+    })
+    const url = new URL(BASE)
+    url.search = '?walk&shot=3&fly&benchmark&rev=' + Date.now()
+    await page.goto(url.href)
+    await page.waitForFunction(
+      () => document.querySelector('#loading').hidden || !document.querySelector('#retry').hidden,
+    )
+    assert.deepEqual(errors, [])
+    assert.equal(await page.locator('#retry').isVisible(), false)
+    assert.equal(page.url(), new URL('./', BASE).href)
+    assert.deepEqual(await page.locator('#quality button').allTextContents(), ['Low', 'Medium', 'Best'])
+    const selected = () => page.locator('#quality [aria-pressed=true]').innerText()
+    assert.equal(await selected(), 'Best')
+    assert.equal(await page.locator('#stick').isVisible(), phone)
+    assert.equal(await page.locator('#enter').isVisible(), !phone)
+    assert.equal(await page.evaluate(() => typeof window.trial), 'undefined')
+    const width = () => page.locator('canvas').evaluate((c) => c.width)
+    const best = await width()
+    if (phone) assert.equal(best, 1280)
+    console.log(name, 'Best', best)
+    const pose = await page.evaluate(() => window.pose)
+    assert.ok(Math.abs(pose.eye[0] - 12.35) < 0.005)
+    await page.screenshot({ path: OUT + '/' + name + '.png' })
+    const sizes = {}
+    for (const q of ['Medium', 'Low']) {
+      const button = page.getByRole('button', { name: q, exact: true })
+      if (phone) await button.tap()
+      else await button.click()
+      assert.equal(await selected(), q)
+      sizes[q] = await width()
+    }
+    assert.ok(sizes.Low < sizes.Medium && sizes.Medium < best)
+    console.log(name, sizes)
+    const changed = async (key) =>
+      page.waitForFunction(
+        ([key, old]) => window.pose[key].some((v, i) => Math.abs(v - old[i]) > 0.005),
+        [key, pose[key]],
+      )
+    if (phone) {
+      // Playwright tap verifies native touch. A two-finger drag uses CDP on Chromium.
+      if (!WK) {
+        const c = await page.context().newCDPSession(page)
+        const touch = (type, touchPoints) => c.send('Input.dispatchTouchEvent', { type, touchPoints })
+        const rect = await page.locator('#stick').boundingBox()
+        const x = Math.round(rect.x + rect.width / 2),
+          y = Math.round(rect.y + rect.height / 2)
+        await touch('touchStart', [
+          { id: 1, x, y },
+          { id: 2, x: 900, y: 300 },
+        ])
+        await touch('touchMove', [
+          { id: 1, x, y: y - 35 },
+          { id: 2, x: 800, y: 290 },
+        ])
+        await changed('eye')
+        await changed('fwd')
+        await touch('touchEnd', [])
+        await page.waitForFunction(() => !document.querySelector('#stick i').style.transform)
+        console.log(name, 'simultaneous steering and look')
+      }
+      await page.setViewportSize({ width: 402, height: 874 })
+      await page.waitForFunction(
+        () => document.querySelector('canvas').width < document.querySelector('canvas').height,
+      )
+      await page.getByRole('button', { name: 'Best' }).tap()
+      await page.screenshot({ path: OUT + '/portrait.png' })
+    } else {
+      await page.locator('#enter').click()
+      await page.waitForFunction(() => document.body.classList.contains('exploring'))
+      assert.equal(await page.evaluate(() => document.pointerLockElement?.tagName), 'CANVAS')
+      await page.mouse.move(640, 320)
+      await page.mouse.move(720, 302)
+      await changed('fwd')
+      await page.keyboard.down('w')
+      try {
+        await changed('eye')
+      } finally {
+        await page.keyboard.up('w')
+      }
+      await page.keyboard.press('Escape')
+      await page.waitForFunction(
+        () => !document.pointerLockElement && !document.body.classList.contains('exploring'),
+      )
+      await page.locator('[data-quality="best"]').click()
+      assert.equal(await width(), best)
+      console.log(name, 'pointer lock, mouse look, WASD, Esc, Best restored')
+    }
+    assert.equal(await selected(), 'Best')
+    assert.equal(await page.locator('canvas').evaluate((c) => c.getContext('webgl2').getError()), 0)
+    assert.deepEqual(errors, [])
+  } finally {
+    await browser.close()
+  }
+}
+if (DEVICE !== 'phone') await check(false)
+if (DEVICE !== 'desktop') await check(true)

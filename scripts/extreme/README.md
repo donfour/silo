@@ -1,4 +1,4 @@
-# Extreme lighting and material assets
+# Lighting and material assets
 
 The viewer ships with both baked files. Rebuilding is optional. Use a little-endian system with Node, the project's npm dependencies, a C++17 compiler with OpenMP, Embree 4 development headers and libraries, curl, and Python with NumPy, SciPy and Pillow. No paid services or device-specific GPU binaries are required.
 
@@ -22,6 +22,6 @@ The WebGL2 renderer writes world normals, gloss and reflectivity into a second c
 
 ## Verify
 
-Run `npm run preview` after building, then `node tests/extreme.mjs http://localhost:4173/` in a second terminal with Playwright Chromium available. Set `CHROMIUM` to use a system Chromium executable. The test checks lazy loading, A/B controls, all three views, temporal history, MSAA on/off and a short moving benchmark. It writes captures and timings to `.local/extreme/`. Set `WIDTH=1920 FRAMES=150` for a longer run on a GPU. For comparisons on a device use **Test all views** at a fixed size and sample count.
+See the [project guide](../../README.md) for browser tests.
 
 Screen-space reflections can disappear at occluders and frame edges. The coarse field smooths this transition but cannot reproduce fine reflections outside the frame. The shadows account for one nearby stair lamp per sample. The result remains a real-time hybrid renderer with baked lighting. Browser GPU memory limits and thermal throttling can affect high resolutions, especially with MSAA enabled.

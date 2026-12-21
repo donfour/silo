@@ -109,3 +109,9 @@ See [memory accounting and QA](PERFORMANCE.md#cinematic-mobile-memory) for estim
 The first mobile texture revision still reloaded on the user's phone. Added iOS defaults for Cinematic+ at 1280 × 640 with TAA, reduced distant geometry, limited the benchmark to one outstanding GPU frame and split each camera into three 20-frame intervals. The optional long test keeps 150 frames per view. Completed results and the active camera are recoverable from browser storage after a reload. Desktop and Android keep their existing defaults.
 
 The [verification notes](PERFORMANCE.md#verification-for-the-ios-revision) cover image checks, forced reload testing and remaining device limitations. The [M3 Pro data](PERFORMANCE.md#macbook-pro-measurements-after-the-performance-pass) now include the 1920 × 960 run. A full run on a physical iPhone 17 is still needed. If a reload persists, capture the interrupted camera, checkpoint and settings from the recovery screen.
+
+## Shareable Cinematic+ walk
+
+The root opens the East 42 bridge on Best. Low and Medium adjust the rendering cost while keeping the same scene and walker. Removed the alternate viewers, comparison page, camera presets, benchmark and flight controls. Old query bookmarks go to the root. Desktop users click once for pointer lock and press Esc to return to the controls. Phone users steer and look with independent touches.
+
+The clean install, build, navigation, texture and quality checks passed. The unpacked architectural mesh export matched byte for byte after removing unused objects. Playwright verified pointer lock, rotation without dragging, walking, Escape, quality changes and simultaneous touch input in Chromium. Inspected the 1920 × 960 4× MSAA path on Mesa with the software resolution cap overridden for the test, plus portrait and landscape WebKit renders with a phone profile. The WebKit test used the fallback maps. A physical phone and Apple GPU were unavailable for this release check.

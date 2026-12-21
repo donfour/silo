@@ -1,7 +1,5 @@
 # East 42 · Cinematic+
 
-[Walk the stairs](https://donfour.github.io/silo/?cinematic&ground) · [Look across the bridge](https://donfour.github.io/silo/?cinematic&shot=3) · [Look up the shaft](https://donfour.github.io/silo/?cinematic&shot=4) · [Reproduction](../../scripts/cinematic/README.md)
-
 The five survey marks are actual 1920 × 960 Chromium WebGL2 renders. The eight additional views were taken from eye height and near the handrails at 1400 × 700. Select any image to inspect its full resolution.
 
 | East 42 | Gallery |

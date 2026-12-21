@@ -11,7 +11,7 @@ function add({ count, encoded: [start, bytes] }, stride, type) {
   MeshoptDecoder.decodeGltfBuffer(data, count, stride, binary.subarray(start, start + bytes), type)
   output.push(Buffer.from(new Uint32Array([count]).buffer), data)
 }
-for (const batch of batches.slice(0, 3)) {
+for (const batch of batches) {
   add(batch, 20, 'ATTRIBUTES')
   add(batch.lod.at(-1), 4, 'TRIANGLES')
 }

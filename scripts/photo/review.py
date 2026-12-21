@@ -66,7 +66,7 @@ figure{touch-action:pan-y;cursor:ew-resize}
 <input type=range id=slider value=50 min=0 max=100 step=.1 aria-label="Compare images">
 <footer><span>Drag to compare. The production stills are from Apple TV. Camera matches are approximate.</span>
 <span id=score></span>
-<a href="https://donfour.github.io/silo/?photo&amp;ground">Walk the stairs ↗</a></footer>
+<a href="https://donfour.github.io/silo/">Walk the stairs ↗</a></footer>
 <script>
 const frames=DATA
 const el=id=>document.getElementById(id)
@@ -102,7 +102,6 @@ if os.environ.get("CINEMATIC") == "1":
         .replace("WebGL2 · Extreme", "WebGL2 · Photo")
         .replace("Photo rendering", "Cinematic rendering")
         .replace("Photo vs still", "Cinematic+ vs still")
-        .replace("?photo&amp;ground", "?cinematic&amp;ground")
         .replace("Staircase study", "Cinematic staircase")
         .replace(
             "Camera matches are approximate.",

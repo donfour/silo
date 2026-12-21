@@ -27,7 +27,7 @@ const textures = [
   'rusty_metal_04',
   'metal_grate_rusty',
 ]
-const folder = 'public/assets/'
+const folder = '.local/assets/'
 for (const type of ['models', 'textures']) mkdirSync(folder + type, { recursive: true })
 if (!process.argv.includes('--models')) {
   cpSync('node_modules/three/examples/jsm/libs/basis', folder + 'basis', { recursive: true })

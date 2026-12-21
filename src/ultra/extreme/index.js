@@ -7,7 +7,7 @@ import reliefURL from './relief.webp?url'
 
 async function download(url) {
   const response = await fetch(url)
-  if (!response.ok) throw Error('Extreme asset unavailable (' + response.status + ')')
+  if (!response.ok) throw Error('Material unavailable (' + response.status + ')')
   return response.blob()
 }
 
@@ -36,21 +36,19 @@ async function decodeRelief(mobile) {
 
 export async function prepare(gl, program, pass, header, stock, mobile = false) {
   const [data, heights] = await Promise.all([decodeField(), decodeRelief(mobile)])
-  const surface = program(false, false, false, 3, material)
+  const surface = program(material)
   gl.useProgram(surface.pg)
   for (const [name, unit] of [
     ['largeMaps', 9],
     ['surfaceMaps', 10],
     ['probes', 11],
-    ['bounce', 12],
+    ['bounce', 3],
     ['drum', 13],
     ['relief', 15],
   ])
     gl.uniform1i(gl.getUniformLocation(surface.pg, name), unit)
   const trace = pass(header + rays)
-  const resolve = pass(
-    stock.replace('300 es', '300 es\n#define EXTREME').replace('// EXTREME_COMBINE', combine),
-  )
+  const resolve = pass(stock.replace('// EXTREME_COMBINE', combine))
   const vol = gl.TEXTURE_3D,
     arr = gl.TEXTURE_2D_ARRAY
   gl.activeTexture(gl.TEXTURE14)
@@ -71,6 +69,6 @@ export async function prepare(gl, program, pass, header, stock, mobile = false) 
     })
   gl.generateMipmap(arr)
   gl.activeTexture(gl.TEXTURE0)
-  if (gl.getError() !== gl.NO_ERROR) throw Error('Could not allocate Extreme textures')
-  return { surface, trace, resolve, bytes: data.length + ((mobile ? 4 : 16) * (4 ** 11 - 1)) / 3 }
+  if (gl.getError() !== gl.NO_ERROR) throw Error('Could not allocate lighting textures')
+  return { surface, trace, resolve }
 }

@@ -1,6 +1,6 @@
 // The same section is used at many elevations and at several LODs.
 // Run the original deformation once per distinct casting. Keep survey
-// vertices for material coordinates, the Cycles charts and the other presets.
+// vertices for material coordinates and the Cycles charts.
 export function sectionBaker(gl, deform, fan) {
   const pg = gl.createProgram()
   const vertex = `#version 300 es

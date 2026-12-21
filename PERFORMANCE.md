@@ -1,4 +1,6 @@
-# Deepwell validation
+# Deepwell validation archive
+
+These measurements predate the walking-only release. The benchmark controls and experimental routes have been retired. See the [current test instructions](README.md#run-locally).
 
 ## Test environment
 
@@ -87,8 +89,6 @@ The user reported these results from **Test all views** on Apple GPU at 1600 × 
 | Crossing | 37.4 | 27.0 | 30.0 |
 | Deep shaft | 20.2 | 49.0 | 53.0 |
 
-To repeat on hardware, use [Cinematic+](https://donfour.github.io/silo/?cinematic) and [Cinematic+ with the section cache and new culling disabled](https://donfour.github.io/silo/?cinematic&uncached). Press **H**, choose 1600 × 800 and 4× MSAA, then **Test all views**. Use the same browser and window size. Run one tab at a time. Both paths share the new state caching. The tag preserves the complete original renderer. The browser exposes the detailed results as `window.lastBench.results`, including CPU submission time, submitted triangle counts and GPU timer samples when supported.
-
 ### Rendering changes and costs
 
 - WebGL2 transform feedback evaluates the existing GLSL deformation once for the ordinary staircase, two passing bay widths and two galleries. The cache reuses the same vertex buffers across levels and across index sets. Only the widened sections store adjusted normals. Access to the original coordinates for texture mapping and baked lighting is unchanged.
@@ -124,20 +124,6 @@ The two shaft cameras ran with 4× MSAA at 480 × 240. Each run used the same mo
 | Shaft | 3,440,682 → 2,683,671 | 355 → 345 | 6.84 → 6.44 | 5,855 → 6,106 | 5,993 → 5,985 |
 
 The Deep shaft median fell 5.1% and the Shaft median changed less than 0.2%. Mean frame times increased 0.4% and 4.3% respectively. This short software test establishes no consistent speedup. CPU scheduling and driver queuing affect both timings. See the subsequent M3 Pro measurements below. A controlled comparison still requires the same hardware and browser for both builds.
-
-### Repeatable tests
-
-With a preview server on port 4198, run the following from the repository root. Set `CHROMIUM` to your Chromium executable if Playwright's installed browser is unavailable. For a hardware run use `GPU=1`. For Mesa software WebGL use `MESA=1 EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=4`.
-
-```sh
-node tests/sections.mjs
-export BASE=http://127.0.0.1:4198/
-WIDTH=1920 SAMPLES=2 SHOTS=0,1,2,3,4 node tests/cinematic-perf.mjs
-SINGLE=1 SHOTS=g0,g3,g6 OUT=.local/perf/single-check node tests/cinematic-perf.mjs
-WIDTH=480 FRAMES=5 SHOTS=4,2 OUT=.local/perf/motion node tests/cinematic-perf.mjs
-```
-
-The comparison runs the uncached and optimized paths in separate browsers. Set `REFERENCE` to the root URL of a separately served baseline with a trailing slash to compare two builds. The test stores PNGs and JSON under `OUT` and fails on any decoded RGB difference. It expects the same graphics backend in both launches. Exact matches on one backend do not establish equivalence on every driver or at every possible camera pose.
 
 ### MacBook Pro measurements after the performance pass
 
@@ -200,30 +186,6 @@ The following are submitted triangles at each fixed camera using Playwright WebK
 | Shaft | 2,693,487 | 1,045,362 | 61.2% |
 | Crossing | 860,417 | 332,847 | 61.3% |
 | Deep shaft | 2,931,321 | 1,178,971 | 59.8% |
-
-### Reproducing the checks
-
-The generated mobile assets are checked in. After changing the desktop scans, regenerate them with the existing development dependencies. Run the following from the repository root after `npm ci`.
-
-```sh
-node scripts/cinematic/mobile.mjs
-node tests/mobile-textures.mjs
-npm run build
-npm run preview -- --host 127.0.0.1 --port 4217
-```
-
-With Playwright browsers installed, run these from a second shell. The first command attempts the full moving benchmark and can take a long time on software WebGL.
-
-```sh
-export BASE=http://127.0.0.1:4217/
-WEBKIT=1 node tests/cinematic-mobile.mjs
-WEBKIT=1 RELOAD=1 ALLOCATION_ONLY=1 node tests/cinematic-mobile.mjs
-WEBKIT=1 LONG=1 ALLOCATION_ONLY=1 LOSE_CONTEXT=1 node tests/cinematic-mobile.mjs
-WEBP=1 RECOVER=1 ALLOCATION_ONLY=1 LOSE_CONTEXT=1 node tests/cinematic-mobile.mjs
-WIDTH=480 FRAMES=3 node tests/cinematic-mobile.mjs
-```
-
-For manual testing use `?cinematic&controls`. Append `&mobile=ios` to preview the iOS settings, `&mobile` to force compact assets, `&mobile=webp` to disable ASTC, `&mobile=0` to force desktop assets or `&safe` to try recovery settings. In the console, `window.trial.memory` reports the current estimates in bytes. After **Test all views**, `window.lastBench` contains the samples and graphics estimate.
 
 ### Verification for the first mobile release (4ed5b17)
 
