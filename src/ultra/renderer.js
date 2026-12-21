@@ -1,7 +1,9 @@
+import { Walker } from './photo/walk.js'
 import { MeshoptDecoder } from 'meshoptimizer/decoder'
 import VERT from './v.glsl?raw'
 import FRAG from './f.glsl?raw'
 import STUDIO from './studio.frag?raw'
+import AGE from './photo/age.glsl?raw'
 import ULTRA from './ultra.frag?raw'
 
 export function start(payload) {
@@ -26,10 +28,89 @@ export function start(payload) {
     phase = 0
     settle = 0
   }
+  const bayStart = 13,
+    legend = bayStart + 3,
+    soffit = legend + 61,
+    covers = soffit + 1,
+    risers = covers + 1,
+    crown = risers + 2
+  // Reuse the embossed figures in the two- or three-character positions.
+  // This keeps the remaining 111 floor labels out of the download.
+  function addSections(raw) {
+    let section = 0
+    for (let offset = 0; offset < raw.byteLength; section++) {
+      const [size, count] = new Uint32Array(raw, offset, 2)
+      offset += 8
+      const data = new Uint8Array(raw, offset, size)
+      const indices = new Uint32Array(raw, offset + size, count)
+      const store = (vertices, bounds) =>
+        sets.push({ lod: [packed(vertices, indices, [[0, count, ...bounds]])] })
+      const board = [-4.25, -1.62, 1.42, 4.25, 1.62, 3.15]
+      if (section < 3) store(data, [16.65, -1.25, -0.5, 17.7, 1.25, 4.94])
+      else if (section === 3) store(data, board)
+      else if (section >= 18) store(data, [-22.25, -22.25, -3.05, 22.25, 22.25, 2.85])
+      else if (section >= 16) store(data, [10.8, 4.89, -0.54, 16.61, 11.11, 5.09])
+      else if (section === 14) store(data, [-1.55, -2.73, -0.71, 8.02, 8.02, 4.6])
+      else if (section === 15) store(data, [-19.46, -19.46, -0.87, 19.46, 19.46, -0.75])
+      else {
+        for (const [dx, scale] of [
+          [0, 1],
+          [-0.21, 1],
+          [0.21, 1],
+          [-0.29, 0.69],
+          [0, 0.69],
+          [0.29, 0.69],
+        ]) {
+          const copy = data.slice()
+          const v = new Int16Array(copy.buffer)
+          for (let i = 0; i < v.length; i += 10) {
+            const center = Math.sign(v[i]) * 1.01 * 1300
+            v[i + 1] = Math.round(center + (v[i + 1] - center) * scale + Math.sign(v[i]) * dx * 1300)
+          }
+          store(copy, board)
+        }
+      }
+      offset += size + count * 4
+    }
+    if (section !== 20) throw Error('Incomplete gallery mesh')
+  }
   async function loadExtreme() {
     if (extreme) return
     const { prepare } = await import('./extreme/index.js')
-    extreme = await prepare(gl, program, pass, HEADER, STOCK)
+    // Match linear depth in the trace and resolve passes to the longer
+    // photo frustum (240 m). Ultra and Extreme retain their original projection.
+    const post = photo ? (code) => pass(code.replaceAll('1.0010839', '1.00054167')) : pass
+    const prepared = await prepare(
+      gl,
+      program,
+      post,
+      HEADER,
+      photo ? STOCK.replace('300 es', '300 es\n#define PHOTO') : STOCK,
+    )
+    if (photo) {
+      const { default: bays } = await import('./photo/returns.bin?url')
+      const returns = await fetch(bays)
+      if (!returns.ok) throw Error('Missing gallery modules')
+      const raw = await new Response(
+        returns.body.pipeThrough(new DecompressionStream('gzip')),
+      ).arrayBuffer()
+      const { default: url } = await import('./photo/practicals.webp?url')
+      const response = await fetch(url)
+      if (!response.ok) throw Error('Missing Cycles atlas')
+      const map = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none' })
+      addSections(raw)
+      gl.activeTexture(gl.TEXTURE3)
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, map)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+      texBytes += map.width * map.height * 4
+      map.close()
+      gl.useProgram(prepared.surface.pg)
+      gl.uniform1i(gl.getUniformLocation(prepared.surface.pg, 'bounce'), 3)
+      gl.activeTexture(gl.TEXTURE0)
+    }
+    extreme = prepared
     progs[7] = extreme.surface
     texBytes += extreme.bytes
   }
@@ -158,8 +239,13 @@ vec3 soften(vec3 c){
 #ifdef EXTREME
   // Temporal accumulation already filters subpixel detail. Keep the formwork
   // pores and the fine patina on metal, except at isolated high-contrast peaks.
+#ifdef PHOTO
+  float spread=smoothstep(2.,13.,depth(at));
+  c=mix(c,src,.125+.23*spread+.11*smoothstep(.035,.14,peak));
+#else
   c+=clamp(c-src,-.016,.016)*.32;
   c=mix(c,src,.31*smoothstep(.036,.14,peak));
+#endif
 #else
   c=mix(c,src,.144+.346*smoothstep(.032,.134,peak));
 #endif
@@ -174,6 +260,13 @@ void main(){
  float z=depth(at);
 #ifdef EXTREME
  vec3 rgb=composite(lin(a),z);
+#ifdef PHOTO
+ // The upper galleries disappear into a naturally lit ventilation well. Only
+ // integrate this component beyond the nearby runs of concrete.
+ vec3 ray=normalize(axes*vec3((2.*at-1.-jitter)/angle,1.));
+ float shaft=smoothstep(.72,1.,ray.z)*smoothstep(151.,240.,z);
+ rgb=mix(rgb,vec3(.033,.029,.024)+vec3(.206,.161,.133)*pow(max(0.,ray.z),1450.),shaft*.29);
+#endif
 #else
  vec3 rgb=lin(a)*occlusion(z);
 #endif
@@ -194,7 +287,38 @@ void main(){
  c=mix(c,vec3(dot(c,vec3(.29,.58,.13))),.055);
  float dust=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
 #ifdef EXTREME
+#ifdef PHOTO
+ // Thin-lens circle of confusion on a 36 mm film gate, f/2.8, focused
+ // at 6 m. Keep the near field readable while walking. Sample the pupil
+ // in linear radiance, rejecting intrusive objects on the camera side.
+ float field=dot(rad,rad);
+ float focal=.018*angle.x;
+ float coc=focal*focal*abs(1./max(.55,z)-1./6.)/(5.6*.036);
+ float radius=min(.00235,coc+field*.0024)/px.x;
+ if(radius>.22){
+   vec3 gather=vec3(0.);
+   float total=0.;
+   vec2 spin=vec2(.981,.194);
+   for(int i=0;i<12;i++){
+     vec2 offset=px*spin*radius*sqrt((float(i)+.5)/12.);
+     float w=smoothstep(.68,.975,depth(at+offset)/max(.01,z));
+     gather+=lin(texture(frame,at+offset).rgb)*w;
+     total+=w;
+     spin=mat2(-.737369,.67549,-.67549,-.737369)*spin;
+   }
+   vec3 exposure=gather/max(total,.1);
+   vec3 lensKey=sqrt(sqrt(clamp(exposure*.0625,0.,1.)));
+   vec3 blur=texture(grade,(lensKey*47.+.5)/48.).rgb;
+   float weight=.71*smoothstep(.22,1.42,radius)*min(1.,total*.17);
+   c=mix(c,blur,weight);
+ }
+ c+=haze*vec3(.077,.069,.053);
+ // A gentle toe preserves separation in the darkest exposed surfaces.
+ c+=vec3(.019,.021,.022)*(1.-smoothstep(.0,.17,c.g));
+ result=temporal(c+(dust-.5)*.017,z);
+#else
  result=temporal(c+(dust-.5)*.007,z);
+#endif
 #else
  result=vec4(c+(dust-.5)*.009,1.);
 #endif
@@ -774,10 +898,14 @@ void main(){
       sh[10 * i + 7] = Math.round((a[2] + 0.57 * a[1]) * 226)
       buf.set([63, 72, 75, 196], i * 20 + 16)
     })
+    return packed(buf, new Uint32Array(idx), ranges)
+  }
+  // Both the fine hardware and the three new Blender sections share the same VAO layout.
+  function packed(buf, idx, ranges) {
     const vao = gl.createVertexArray()
     gl.bindVertexArray(vao)
     buffer(gl.ARRAY_BUFFER, buf)
-    buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(idx))
+    buffer(gl.ELEMENT_ARRAY_BUFFER, idx)
     for (let [i, n, t, norm, off] of [
       [0, 4, gl.SHORT, false, 0],
       [1, 3, gl.BYTE, true, 8],
@@ -1113,7 +1241,8 @@ void main(){
   const $ = (s) => document.querySelector(s)
   const raw = !!payload.meta.raw,
     opt = new URLSearchParams(location.search),
-    qa = opt.has('qa')
+    qa = opt.has('qa'),
+    photo = opt.has('photo')
   const canvas = $('canvas'),
     stat = $('#stat'),
     gl = canvas.getContext('webgl2', {
@@ -1140,6 +1269,33 @@ void main(){
       a[1] * Math.cos(ang) + a[0] * Math.sin(ang),
       a[2],
     ]
+  // Extra shot marks use Z-up world coordinates and a 36 mm film gate.
+  const studies = [
+    [11.6, 7.38, 7.23, 7.77, -0.32, 3.01, 17.55, 0.212],
+    [10.98, 6.34, -11.92, 3.53, 2.04, 11.28, 14.58, -0.018],
+  ]
+  function aim([x, y, z, X, Y, Z, lens, roll]) {
+    const yaw = Math.atan2(Y - y, X - x) - Math.PI / 2
+    const tilt = Math.PI / 2 + Math.atan2(Z - z, Math.hypot(Y - y, X - x))
+    const c = Math.cos(tilt / 2),
+      s = Math.sin(tilt / 2)
+    const a = (yaw + roll) * 0.5,
+      b = (yaw - roll) * 0.5
+    return [x, y, z, c * Math.cos(a), s * Math.cos(b), s * Math.sin(b), c * Math.sin(a), lens]
+  }
+  if (photo) {
+    presetNames[6] = 'Photo'
+    $('#quality').options[6].text = 'Photo'
+    $('#east').href = '?extreme'
+    $('#east').textContent = 'Extreme'
+    $('#foot').hidden = false
+    cams = [...cams, ...studies.map(aim)]
+    // The Blender Gallery mark passes through one of the new service risers.
+    cams[1] = [10.42, 7.96, 6.65, ...cams[1].slice(3)]
+    for (const title of ['Crossing', 'Deep shaft']) $('#view').add(new Option(title))
+  } else if (qa) {
+    cams = [...cams, ...studies.map(aim)]
+  }
   const wait = () => new Promise((resolve) => requestAnimationFrame(resolve))
   function program(quick, fast = false, plain = false, studio = false, material = null) {
     let pg = gl.createProgram()
@@ -1160,7 +1316,10 @@ void main(){
               )
               .replace('out vec2 tc;', 'out vec3 local;out vec2 tc;')
               .replace('vec3 v=world-eye;', 'local=p.xyz/1300.;vec3 v=world-eye;')
-              .replace('z*1.00083368-.1000417', 'z*1.0021678-.26')
+              .replace(
+                'z*1.00083368-.1000417',
+                photo && material ? 'z*1.00108334-.26' : 'z*1.0021678-.26',
+              )
           : fast
             ? PV
             : VERT,
@@ -1169,7 +1328,10 @@ void main(){
         gl.FRAGMENT_SHADER,
         studio
           ? material
-            ? ULTRA.replace('300 es', '300 es\n#define EXTREME').replace('// EXTREME_MATERIAL', material)
+            ? ULTRA.replace(
+                '300 es',
+                '300 es\n#define EXTREME' + (photo ? '\n#define PHOTO' : ''),
+              ).replace('// EXTREME_MATERIAL', material + (photo ? '\n' + AGE : ''))
             : studio === 2
               ? ULTRA
               : STUDIO
@@ -1206,8 +1368,38 @@ void main(){
     return b
   }
   let pos, yaw, pitch, side, fwd, sky, sx, sy, calls, tri, progs, readyMs
+  let walker = null,
+    upright = false
+  function walkingUI() {
+    if (!photo) return
+    $('#walkToggle').textContent = walker ? 'Fly from here · F' : 'Walk from East 42 · F'
+    $('#walkToggle').setAttribute('aria-pressed', String(!!walker))
+    $('#motion').textContent = walker
+      ? 'WASD to walk · Shift to run · Drag to look · Double-click to lock the mouse · Esc to release'
+      : 'Drag to look · WASD to fly · Q / E down / up · Shift fast'
+  }
+  function toggleWalk() {
+    if (busy || !photo) return
+    if (walker) walker = null
+    else {
+      reset(0)
+      upright = true
+      walker = new Walker()
+      yaw = Math.PI - 0.299
+      pitch = 0.063
+      pos = walker.eye()
+    }
+    walkingUI()
+    invalidateHistory()
+    dirty = true
+  }
   function reset(i = mark, cut = true) {
     if (cut) invalidateHistory()
+    if (upright) {
+      walker = null
+      upright = false
+      walkingUI()
+    }
     mark = i
     pos = cams[i].slice(0, 3)
     yaw = 0
@@ -1215,6 +1407,14 @@ void main(){
     $('#view').selectedIndex = i
   }
   function basis() {
+    if (upright) {
+      side = [Math.sin(yaw), -Math.cos(yaw), 0]
+      fwd = [Math.cos(yaw) * Math.cos(pitch), Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch)]
+      sky = [-Math.cos(yaw) * Math.sin(pitch), -Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch)]
+      sx = 21 / 18
+      sy = (sx * canvas.width) / canvas.height
+      return
+    }
     let [x0, y0, z0, w, x, y, z, l] = cams[mark]
     side = rotZ([1 - 2 * y * y - 2 * z * z, 2 * (x * y + w * z), 2 * (x * z - w * y)], yaw)
     let u = rotZ([2 * (x * y - w * z), 1 - 2 * x * x - 2 * z * z, 2 * (y * z + w * x)], yaw)
@@ -1264,7 +1464,8 @@ void main(){
       mode >= 2 && !cine ? gl.LINEAR_MIPMAP_NEAREST : gl.LINEAR_MIPMAP_LINEAR,
     )
     if (cine) {
-      if (mark === 2) gl.clearColor(0.265, 0.251, 0.236, 1)
+      if (photo && mode === 6) gl.clearColor(0.196, 0.197, 0.202, 1)
+      else if (mark === 2 || mark === 4) gl.clearColor(0.265, 0.251, 0.236, 1)
       else gl.clearColor(0.25, 0.297, 0.322, 1)
     } else gl.clearColor(0.077, 0.098, 0.114, 1)
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
@@ -1277,7 +1478,7 @@ void main(){
     gl.uniform3fv(p.sky, sky)
     gl.uniform3fv(p.fwd, fwd)
     gl.uniform2f(p.zoom, sx, sy)
-    gl.uniform1i(p.amber, mark === 2)
+    gl.uniform1i(p.amber, mark === 2 || mark === 4)
     let planes = [fwd, add(fwd, side, sx), add(fwd, side, -sx), add(fwd, sky, sy), add(fwd, sky, -sy)]
     calls = 0
     tri = 0
@@ -1286,7 +1487,11 @@ void main(){
         s = Math.sin(ang),
         dz = level * 4.94
       let lod = sets[idx].lod[detail]
-      if (mode >= 5) gl.uniform1i(p.gallery, idx === 1 || idx === 2)
+      if (mode >= 5)
+        gl.uniform1i(
+          p.gallery,
+          idx === 1 || idx === 2 || idx >= covers || (idx >= bayStart && idx < legend),
+        )
       if (mode === 3) {
         let need = detail === 5 || idx >= 3 ? progs[4] : progs[3]
         if (p !== need) {
@@ -1297,7 +1502,7 @@ void main(){
           gl.uniform3fv(p.sky, sky)
           gl.uniform3fv(p.fwd, fwd)
           gl.uniform2f(p.zoom, sx, sy)
-          gl.uniform1i(p.amber, mark === 2)
+          gl.uniform1i(p.amber, mark === 2 || mark === 4)
         }
       }
       gl.bindVertexArray(mode >= 2 && !cine ? lod.fast : lod.vao)
@@ -1340,12 +1545,26 @@ void main(){
     } else {
       let origin = Math.floor((pos[2] + 0.08) / 4.94),
         limit = (Math.abs(fwd[2]) > 0.67 ? [28, 18, 9, 7, 29, 29, 29] : [9, 6, 3, 2, 10, 12, 12])[mode]
+      if (photo && mode === 6) limit = Math.abs(fwd[2]) > 0.65 ? 49 : Math.abs(fwd[2]) > 0.32 ? 20 : 13
       let focus = origin
       if (fwd[2] < -0.28) focus--
       for (let d = 0; d <= limit; d++)
         for (let sign of d ? [1, -1] : [1]) {
           let k = origin + sign * d
-          if (k < -20 || k > 31) continue
+          if (photo ? k < -78 || k > 41 : k < -20 || k > 31) continue
+          // Reject the complete bounding cylinder before submitting any VAOs.
+          if (
+            photo &&
+            planes.some(
+              ([x, y, z]) =>
+                Math.hypot(x, y) * 22.6 -
+                  x * pos[0] -
+                  y * pos[1] +
+                  z * (k * 4.94 - pos[2] + (z > 0 ? 8.5 : -1.45)) <
+                0,
+            )
+          )
+            continue
           let ang = (k * 2 * Math.PI) / 3,
             real = d <= 1,
             at = Math.atan2(pos[1], pos[0])
@@ -1390,7 +1609,14 @@ void main(){
               if (d <= 1 && facing && Math.abs(fwd[2]) < 0.8) q = 6
               if (Math.abs(fwd[2]) > 0.67 && d >= 3 && d <= 10) q = d < 5 ? 1 : 2
             }
+            if (photo && mode === 6) {
+              if (d >= 9) q = 4
+              else if (d >= 5) q = 3
+              else if (d >= 3) q = 2
+              if (d === 1 && Math.abs(fwd[2]) < 0.65) q = facing ? 1 : 2
+            }
             submit(0, k, a, q)
+            if (photo && mode === 6 && d <= 6 && k * 4.94 + 4.7 > pos[2]) submit(soffit, k, a, 0)
             if (mode >= 5 && d <= 2 && facing) submit(12, k, a, 0)
           }
           let l =
@@ -1414,6 +1640,37 @@ void main(){
           if (mode >= 5) {
             l = d === 0 ? 6 : d === 1 ? 0 : d <= 2 ? 1 : d <= 4 ? 2 : 3
             if (Math.abs(fwd[2]) > 0.67) l = d === 0 ? 6 : d < 3 ? 0 : d < 6 ? 1 : d < 14 ? 2 : 3
+          }
+          if (photo && mode === 6) {
+            for (const base of [0, Math.PI]) {
+              submit(d <= 3 ? risers : risers + 1, k, base, 0)
+            }
+            if (k === 41) submit(crown, 42, 0, 0)
+            if (k === -78) submit(crown + 1, -78, 0, 0)
+            if (d <= 5 && k * 4.94 - 0.6 > pos[2]) submit(covers, k, ang, 0)
+            if (d >= 16) l = 4
+            else if (d >= 5) l = 3
+            else if (d >= 3) l = 2
+            else if (d > 0) l = d === 1 ? 1 : 2
+            if (d <= 2 && Math.abs(k) > 4) {
+              const label = String(42 - k)
+              submit(legend, k, ang, 0)
+              for (let i = 0; i < label.length; i++) {
+                const slot = label.length === 3 ? 3 + i : label.length === 2 ? 1 + i : 0
+                submit(legend + 1 + 6 * Number(label[i]) + slot, k, ang, 0)
+              }
+            }
+          }
+          if (photo && mode === 6 && d <= 5) {
+            // A return replaces the blank parapet at selected services stacks.
+            // Leave the two bridge axes open, including their bell mouths.
+            for (const j of [1, 3, 6, 8, 11, 14, 16]) {
+              if ((j + (Math.abs(k) % 2)) % 3 === 0) continue
+              const stack = (j + 6 * k + 540) % 18
+              if ((stack * 11 + Math.floor(k / 3) + 72) % 7 < 2) continue
+              const style = (7 * stack + Math.floor(k / 2) + 48) % 3
+              submit(bayStart + style, k, ang + (j * Math.PI) / 9, 0)
+            }
           }
           submit((Math.abs(k) % 2) + 1, k, k === 1 && mode < 5 ? 0 : ang, l)
         }
@@ -1508,7 +1765,7 @@ void main(){
     if (software && !raw && !qa) {
       $('#quality').selectedIndex = mode = 3
       $('#res').value = 640
-      $('#native').checked = true
+      $('#native').checked = !photo
     }
     progs = [
       program(false),
@@ -1598,7 +1855,7 @@ void main(){
     await studioMaps()
     await ultraMaps()
     let loadError = ''
-    if (opt.has('extreme') && !raw) {
+    if ((photo || opt.has('extreme')) && !raw) {
       $('#message').textContent = 'Loading Extreme lighting and relief…'
       try {
         await loadExtreme()
@@ -1612,13 +1869,26 @@ void main(){
     gl.enable(gl.DEPTH_TEST)
     gl.depthFunc(gl.LEQUAL)
     resize(qa ? 640 : $('#res').value)
-    reset(0)
+    reset(Math.max(0, Math.min(cams.length - 1, Number.parseInt(opt.get('shot')) || 0)))
+    if (photo && opt.has('ground') && !qa) toggleWalk()
     if (raw) mode = 0
     draw()
     sync()
     readyMs = performance.now() - started
     $('#message').hidden = true
     window.trial = {
+      ...(photo
+        ? {
+            pose: () => ({
+              pos: [...pos],
+              yaw,
+              pitch,
+              walking: !!walker,
+              level: walker ? 42 - walker.level : null,
+              mode,
+            }),
+          }
+        : {}),
       picture,
       measure,
       renderer,
@@ -1630,7 +1900,14 @@ void main(){
       version: gl.getParameter(gl.VERSION),
       raw,
     }
-    if (qa) return
+    if (qa) {
+      window.trial.study = (pose, q, w, n = 1) => {
+        const id = pose[2] < 0 ? 4 : 3
+        cams[id] = aim(pose)
+        return picture(id, q, w, n)
+      }
+      return
+    }
     $('main').hidden = false
     if (software) stat.textContent = 'Software graphics detected'
     if (loadError) stat.textContent = loadError
@@ -1678,17 +1955,31 @@ void main(){
       if (mode < 5) compareExtreme = false
       invalidateHistory()
       dirty = true
-      $('header span').textContent = mode === 6 ? 'EXTREME' : 'ULTRA'
-      document.title = mode === 6 ? 'Deepwell Extreme · WebGL2' : 'Deepwell Ultra · WebGL2'
+      $('header span').textContent = mode === 6 ? presetNames[6].toUpperCase() : 'ULTRA'
+      document.title =
+        mode === 6 ? 'Deepwell ' + presetNames[6] + ' · WebGL2' : 'Deepwell Ultra · WebGL2'
       $('#compareHelp').textContent =
-        'B compares Ultra and ' + (compareExtreme ? 'Extreme' : 'Cinematic') + ' from the same position.'
+        'B compares Ultra and ' +
+        (compareExtreme ? presetNames[6] : 'Cinematic') +
+        ' from the same position.'
       $('#compare').textContent =
-        mode === 5 ? (compareExtreme ? 'Extreme · B' : 'Cinematic · B') : 'Ultra · B'
+        mode === 5 ? (compareExtreme ? presetNames[6] + ' · B' : 'Cinematic · B') : 'Ultra · B'
       $('#ms').disabled = mode < 4 || !MS
       $('#ms').parentElement.style.opacity = mode >= 4 ? '1' : '.48'
     }
     setMode()
     $('#quality').onchange = setMode
+    if (photo) {
+      $('#walkToggle').onclick = toggleWalk
+      canvas.ondblclick = async () => {
+        if (busy || !canvas.requestPointerLock) return
+        try {
+          await canvas.requestPointerLock()
+        } catch {
+          stat.textContent = 'Mouse lock unavailable. Drag to look.'
+        }
+      }
+    }
     function compare() {
       if (busy) return
       $('#quality').selectedIndex = mode === 5 ? (compareExtreme ? 6 : 4) : 5
@@ -1719,7 +2010,7 @@ void main(){
         dirty = true
       }
     }
-    let names = ['East 42', 'Gallery', 'Shaft']
+    let names = ['East 42', 'Gallery', 'Shaft', 'Crossing', 'Deep shaft']
     async function profile(target = 0, all = false) {
       if (busy) return
       const controls = document.querySelectorAll('main button,main input,select')
@@ -1728,7 +2019,7 @@ void main(){
       $('#eye').hidden = true
       const initial = [mode, +$('#res').value]
       abortTest = false
-      const original = { mark, pos: [...pos], yaw, pitch }
+      const original = { mark, pos: [...pos], yaw, pitch, walker, upright }
       $('#timing').hidden = false
       function caption(msg) {
         $('#timing').textContent = msg + '  ·  Esc to stop'
@@ -1752,8 +2043,8 @@ void main(){
           r.width +
           ' × ' +
           r.height +
-          (['Cinematic', 'Ultra', 'Extreme'].includes(r.preset)
-            ? ' · ' + (r.samples ? r.samples + '× MSAA' : r.preset === 'Extreme' ? 'TAA' : 'FXAA')
+          (['Cinematic', 'Ultra', presetNames[6]].includes(r.preset)
+            ? ' · ' + (r.samples ? r.samples + '× MSAA' : r.preset === presetNames[6] ? 'TAA' : 'FXAA')
             : '')
         )
       }
@@ -1797,8 +2088,8 @@ void main(){
       }
       try {
         if (all) {
-          for (let i = 0; i < 3; i++) {
-            caption(i + 1 + ' / 3 · ' + names[i])
+          for (let i = 0; i < cams.length; i++) {
+            caption(i + 1 + ' / ' + cams.length + ' · ' + names[i])
             results.push(await window.benchLive(i, ...initial, 150))
           }
           window.lastBench = { renderer, results, goal: 60, all: true }
@@ -1870,6 +2161,9 @@ void main(){
         pos = original.pos
         yaw = original.yaw
         pitch = original.pitch
+        upright = original.upright
+        walker = original.walker
+        walkingUI()
         dirty = true
       }
     }
@@ -1884,6 +2178,10 @@ void main(){
     }
     $('#eye').onclick = toggle
     $('#hide').onclick = toggle
+    if (photo && !loadError && !opt.has('controls')) {
+      $('#eye').textContent = 'Controls · H'
+      toggle()
+    }
     window.onkeydown = (e) => {
       if (
         !busy &&
@@ -1909,6 +2207,7 @@ void main(){
         abortTest = true
         return
       }
+      if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey) toggleWalk()
       if (e.code === 'KeyB' && !e.repeat) compare()
       held.add(e.code)
       if (!busy && e.code === 'KeyH' && !e.repeat) toggle()
@@ -1917,7 +2216,7 @@ void main(){
     window.onblur = () => held.clear()
     canvas.onpointerdown = (e) => canvas.setPointerCapture(e.pointerId)
     canvas.onpointermove = (e) => {
-      if (!busy && canvas.hasPointerCapture(e.pointerId)) {
+      if (!busy && (canvas.hasPointerCapture(e.pointerId) || document.pointerLockElement === canvas)) {
         yaw -= e.movementX * 0.003
         pitch = Math.max(-1.55, Math.min(1.55, pitch - e.movementY * 0.003))
         dirty = true
@@ -1928,7 +2227,12 @@ void main(){
       let dt = Math.min(0.15, (t - last) * 0.001)
       last = t
       if (busy) return
-      if (held.size) {
+      if (walker) {
+        if (walker.advance(dt, held, yaw, $('#bob').checked)) {
+          pos = walker.eye()
+          dirty = true
+        }
+      } else if (held.size) {
         let speed = (held.has('ShiftLeft') ? 6 : 2.8) * dt
         for (let [v, a, b] of [
           [side, 'KeyD', 'KeyA'],

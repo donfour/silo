@@ -62,3 +62,14 @@ First production measurements on the software renderer at 960 × 540 gave 0.64 F
 - Reused views 7, 8, 11 and 12 for Gallery Landing, Mechanical Walk, Freight Stair and Lower Crossing. Updated the film paths, default depth export, asset manifest and controls. The previous [interior build](https://github.com/donfour/silo/tree/c3b7238) remains available in Git history.
 - Inspected all fourteen 1920 × 960 WebGL views, the mobile and desktop layouts, the revised depth export and six frames from the two replacement tour paths. Navigation checks verified solid walls on levels 42, 62 and 92, both helices at three radii in each direction and the rear transfer from 42 to 39. Desktop pointer lock and emulated touch passed.
 - Next work can focus on the exterior. The repeating wall bays, rail joints, transitions between detail levels and lighting at the outer galleries remain visible areas for refinement. Hardware GPU performance is unverified.
+
+## East 42 · Photographic study
+
+Continued from the side-chat Extreme revision f1de629. Preserved the original Ultra, Extreme and city links. No inhabitants, room scenes or sliding-door interiors have been added. The new high-fidelity route is `?photo`. The walking start is `?photo&ground`.
+
+- Captured a baseline and inspected two reference pairs after each pass. Changed the comparison cameras, rebuilt the gallery inserts, relit the staircase in Cycles, added service risers and replaced the end of the visible shaft with an enclosed roof light.
+- Connected the 120-course model to a walking controller. Checked the wall and rail limits, all 117 playable level transitions, radial crossings, the outer walkway, end stops, and mouse and keyboard control in Chromium.
+- A test of the eighth pass caught the Gallery camera inside a new riser. Moved that mark inward. The ninth pass also changed the diffuser transmission and step lighting. See the [visual record](screenshots/photo/README.md) and [reproduction guide](scripts/photo/README.md).
+- Outstanding visual work includes the shape of the bridge-to-helix transition, further breakup of the repeated service grilles and more accurate window depth. Accurate reconstruction would require corresponding views around the rear of the structure, calibrated optics and high-resolution surface reference. Hardware performance tuning is deferred by request.
+
+The tenth pass added depth-dependent lens sampling, softened the longest corrosion streaks and retained highlights on the rail. Three final blind reviewers still selected the correct render in both pairs. The principal remaining differences are the spiral silhouette, repeated glazing assemblies, stair profiles and falloff around fixtures. The comparison files with TV stills are confined to the workspace.

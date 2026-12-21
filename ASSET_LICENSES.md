@@ -52,3 +52,9 @@ The maps in `src/ultra/scene` are derived from the following [Poly Haven CC0 sca
 ## Extreme preset
 
 The WebP height layers in `src/ultra/extreme/relief.webp` are derived from the CC0 displacement scans for Concrete Wall 009, Concrete Wall 007, Dirty Concrete and Metal Plate 02 linked above. [The download script](scripts/extreme/relief.py) records each source and SHA-256 checksum. The radiance and distance volume in `src/ultra/extreme/field.bin` is generated from the Deepwell meshes using [Intel Embree](https://github.com/RenderKit/embree) (Apache-2.0) offline. The viewer ships the baked data and does not redistribute the Embree library.
+
+## Photo staircase
+
+The Photo viewer reuses the Ultra scans and Extreme fields. The new gallery and lightwell modules, extruded wayfinding, three-dimensional lamp assemblies, arched service covers and derived light atlas were made for this project with Blender and Cycles. The lettering uses [DejaVu Sans Condensed Bold](https://dejavu-fonts.github.io/). See the [font license notice](public/DejaVu-NOTICE.txt). No font file is needed in the browser.
+
+The two Apple TV production images linked in [the camera studies](references/studies.md) serve as visual references only. Their pixels are excluded from the shipped assets, runtime and public screenshot gallery. No paid generation service is required.

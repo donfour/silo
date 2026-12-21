@@ -280,3 +280,24 @@ small {
   width: 100%;
   text-align: center;
 }
+
+#ultra nav {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+#foot:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+#walkToggle {
+  color: #e5c18f;
+}
+#walkToggle[aria-pressed='true'] {
+  color: #101617;
+  background: #e5c18f;
+}
+canvas:fullscreen {
+  object-fit: contain;
+}

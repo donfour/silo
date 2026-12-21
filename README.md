@@ -2,6 +2,16 @@
 
 [Try Extreme](https://donfour.github.io/silo/?extreme) · [Open Ultra](https://donfour.github.io/silo/) · [Compare Ultra, Cinematic and Blender](https://donfour.github.io/silo/compare.html) · [Walk the city](https://donfour.github.io/silo/?walk)
 
+## East 42 photographic study
+
+[Walk the detailed staircase](https://donfour.github.io/silo/?photo&ground) · [See the crossing](https://donfour.github.io/silo/?photo&shot=3) · [Look up the shaft](https://donfour.github.io/silo/?photo&shot=4) · [Before and after](screenshots/photo/comparison.jpg)
+
+[![East 42 on the staircase](screenshots/photo/east-42.jpg)](https://donfour.github.io/silo/?photo&ground)
+
+The **Photo** version adds a new Cycles light bake, individually weathered glass panels and treads, cast gallery sections, a roof lantern and an eye-level walk through the spiral. Use **WASD** to move and drag to look. **Shift** runs. **F** switches to flight or restarts the walk from East 42. **H** shows the controls. Double-click to capture the mouse and press **Esc** to release it. Press **B** to compare with Ultra from the current position.
+
+See the [render gallery and blind reviews](screenshots/photo/README.md) and [reproduction instructions](scripts/photo/README.md). Hardware acceleration is recommended. The study is optional, and the existing default remains Ultra.
+
 ## Ultra staircase
 
 The default demo is a free-flight WebGL2 study of the staircase, bridge and galleries. It uses the Blender meshes, 4K material scans, Cycles lighting and three reflection probes. The first load transfers about 35 MB of scene data. Hardware acceleration is recommended. The desktop GPU default is Ultra at 2560 × 1280 with up to 4× MSAA. Software graphics start in Performance.

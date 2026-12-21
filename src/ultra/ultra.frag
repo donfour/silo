@@ -178,6 +178,11 @@ vec3 well(vec3 n,float r,float ao){
  return key*(.28+.72*ao);
 }
 void main(){
+#ifdef PHOTO
+ float deep=smoothstep(2.8,13.1,-eye.z);
+#else
+ float deep=amber?1.:0.;
+#endif
  int m=clamp(M,0,25);
  vec3 path=world-eye;
  float d=max(length(path),.001),r=length(local.xy);
@@ -201,6 +206,22 @@ void main(){
    st+=fract(stepIndex*vec2(.618034,.307692)+rot.z*vec2(.117,.263));
   }
   if(m==9)st=st*.69+vec2(.19,.136);
+#ifdef PHOTO
+  // No mirrored normals. Translate and quarter-turn UV gradients with each
+  // form or tread. Mask boundaries coincide with concrete module joints.
+  vec2 bay=bayId(world,18.,.01);
+  vec2 module=vec2(round(rot.z/H),round(atan(rot.y,rot.x)*3./PI));
+  float job=serial(floor(bay/vec2(2.,3.))+.31);
+  float batch=serial(bay+.61);
+  float seed=gallery?batch:serial(module+2.18);
+  if(m==2&&r<4.32)seed=serial(bayId(world,24.,-.374));
+  bool tread=(m==4||m==5||m==6||m==8||m==10)&&r<7.84&&r>4.21&&az>A-.012&&az<B+.002;
+  if(tread){
+    seed=serial(module+vec2(floor((az-A+.006)*28./W)*3.11,4.89));
+    if(seed>.5){ st=vec2(-st.y,st.x);dx=vec2(-dx.y,dx.x);dy=vec2(-dy.y,dy.x); }
+  }
+  st+=fract(vec2(seed*5.11,seed*8.61));
+#endif
   float hd=k==0.?0.:k==2.?1.:k==3.?2.:k==5.?3.:-1.;
 #ifdef EXTREME
   float cavity;
@@ -305,15 +326,59 @@ void main(){
   }
   if(r>16.8)b*=vec3(.65,.79,.90)*(.69+.31*smoothstep(.0,.88,abs(mod(world.z+.67,H)-.56)));
   if(gallery&&m==0&&r>13.59&&r<15.32&&!amber)b*=.77;
-  if(amber&&m<12){
+  if(deep>0.&&m<12){
    // Warm void fill matching the light banks in the vertical Blender study.
    vec3 voidPos=vec3(8.71,5.12,round((world.z-.4)/9.88)*9.88+.4);
    vec3 delta=voidPos-world;
    float f=.21+.79*max(0.,dot(normalize(delta),baseN));
    float radiance=f/(1.+.114*dot(delta,delta));
-   b+=vec3(3.95,3.09,2.57)*radiance;
-   if(gallery&&r>13.59&&r<15.32&&m==0)b+=vec3(.26,.205,.16)*(.26+.74*max(0.,dot(baseN.xy,-world.xy/r)));
+   b+=deep*vec3(3.95,3.09,2.57)*radiance;
+   if(gallery&&r>13.59&&r<15.32&&m==0)b+=deep*vec3(.26,.205,.16)*(.26+.74*max(0.,dot(baseN.xy,-world.xy/r)));
   }
+#ifdef PHOTO
+  // Dust in recesses, washed-out mineral trails below pour joints, rubbed
+  // brass on contact surfaces. Coarse staining follows structural drainage.
+  if(m<6){
+    vec2 run=vec2(tc.x+seed*3.,world.z);
+    float runoff=patinaAt(run*vec2(11.,.79));
+    float streaks=smoothstep(.56,.88,.62*runoff+.38*grain);
+    float leach=smoothstep(.56,.84,.46*salt+.54*patinaAt(run*vec2(2.7,.61)));
+    float vertical=1.-abs(baseN.z);
+    float joint=exp(-abs(mod(world.z+.12,H)-.12)*1.7);
+    float damp=vertical*streaks*(.23+.84*joint);
+    alb*=mix(vec3(1.04,.991,.91),vec3(.882,.971,1.025),seed)*(.824+.29*seed);
+    alb*=1.-.38*damp;
+    alb+=vec3(.038,.033,.021)*leach*vertical;
+    gloss+=damp*.18-leach*.048;
+    if(gallery)alb*=.81+.29*job+.14*(batch-.55);
+  }
+  if(m==9 && r<4.61){
+    // Work orders replace enamel in runs of adjacent landings. Preserve the
+    // old oxide red near 42. Retain exposed brown iron beneath the repaint.
+    float district=mod(floor((rot.z/H+4.5)/9.),4.);
+    vec3 finish=district<1.?vec3(1.):district<2.?vec3(.51,1.56,2.34):
+                   district<3.?vec3(.71,1.62,1.17):vec3(.91,1.43,.86);
+    float peel=smoothstep(.46,.73,grain*.56+streak*.23+filth*.31);
+    alb*=mix(finish,vec3(.94,.82,.63),peel);
+    gloss*=mix(.58,1.04,seed);
+  }
+  if(tread){
+    float u=fract((az-A+.003)*28./W);
+    float track=exp(-sq((r-5.22+.11*grain)/.46))+.85*exp(-sq((r-6.76+.13*grain)/.56));
+    float rubber=smoothstep(.24,.79,filth+.22*grain-.18*seed);
+    float grit=exp(-5.3*(1.-u))*(.5+.5*grain);
+    float repairs=smoothstep(.90,.93,seed);
+    float abrasion=track*max(baseN.z,0.)*(1.-grit);
+    alb*=.79+.26*seed+.21*repairs+.23*abrasion-.23*grit;
+    gloss+=.11*abrasion*grain-.093*rubber-.06*repairs;
+    if(m>=5){gloss*=.67;metal*=.62;alb*=.66;}
+  }
+  if(m==6&&!tread){
+    float rub=smoothstep(.25,.9,baseN.z)*(.58+.42*smoothstep(.22,.72,streak));
+    gloss=mix(.36+.14*grain,.78,rub);
+    alb*=mix(vec3(.52,.61,.53),vec3(1.24,1.08,.87),rub);
+  }
+#endif
   // Filter the specular lobe on cylindrical trim below a pixel in width.
   float curve=clamp(.5*length(fwidth(baseN)),0.,1.);
   float specWeight=1.-.58*smoothstep(.025,.335,curve);
@@ -322,9 +387,9 @@ void main(){
   float micro=clamp(1.+dot(n-baseN,normalize(vec3(.37,-.51,.56)))*1.08,.69,1.33);
   c=alb*b*(1.-metal*.64)*micro;
   c+=refl*(m==2?.55:m==6?.79:m==8?.63:m==7?.74:.92);
-  if(r<9.6&&m==0&&amber){
+  if(r<9.6&&m==0&&deep>0.){
    float facing=max(0.,dot(world.xy/r,vec2(.834,.551)));
-   c+=vec3(.334,.245,.154)*(1.-smoothstep(7.75,9.6,r))*pow(facing,24.)*max(0.,dot(n.xy,world.xy/r))*exp(-.016*abs(world.z));
+   c+=deep*vec3(.334,.245,.154)*(1.-smoothstep(7.75,9.6,r))*pow(facing,24.)*max(0.,dot(n.xy,world.xy/r))*exp(-.016*abs(world.z));
   }
   if(m==12)c*=.41;
   if(m==5)c+=vec3(.04,.036,.03);
@@ -334,10 +399,23 @@ void main(){
   float reflectance=m==6?.82:m==9?.31:m==7?.51:m==10?.62:m==8?.49:
     m==4?.148:m==5?.27:m<4?.063:.018;
   surface=vec4(encodeNormal(n),gloss,reflectance);
+#ifdef PHOTO
+  if(tread){
+    if(m>=5){c=.36*c+vec3(.022,.026,.028)*ao;surface.w*=.15;}
+    else c+=vec3(.022,.031,.035)*(.46+.54*ao);
+  }
+#endif
   c*=cavity;
   // Keep a fraction of probe light in reserve for the traced lobe.
   c-=min(.43*c,refl*(.17+.18*metal));
   if(m==9)c*=vec3(.91,.94,1.);
+#ifdef PHOTO
+  if(m==9&&r<4.6)surface.w*=.29+.62*seed;
+  if(tread&&m==4)c*=.85;
+  if(!gallery && r>4.21 && r<7.71 && az>A && az<B && (m==7||m==12||m==6) && abs(local.z-H*(az-A)/W)<.21){
+    c+=vec3(.018,.024,.028)*(.75+.45*seed);
+  }
+#endif
   if(m==6||m==7)c*=vec3(.90,.94,.98);
   if(m==4)c*=1.+.12*smoothstep(.38,.62,gloss);
 #endif
@@ -389,10 +467,185 @@ void main(){
   float a=1.-smoothstep(0.,1.,abs(level));
   c*=mix(vec3(.575,.686,.761),vec3(1.),a);
  }
- if(amber&&m<14)c=mix(c,dot(c,vec3(.3,.56,.14))*vec3(1.,.847,.693),.83)*.85;
+#ifdef PHOTO
+ // Reduce sky leakage below the loaded bridges. The ring diffusers light the
+ // returns and fittings, not the entire shaft between them.
+ if(m<14){
+   float down=1.-smoothstep(-.88,.28,normalize(N).z);
+   float col=gallery && m==0 ? smoothstep(13.35,13.76,r)*(1.-smoothstep(15.12,15.52,r)):0.;
+   float hh=abs(mod(world.z+.5*H,H)-.5*H);
+   float nearRing=exp(-3.22*max(0.,hh-.3));
+   c*=mix(vec3(.65,.71,.76),vec3(.31,.42,.50),down);
+   c*=mix(1.,mix(.42,.182,deep)+.92*nearRing,col);
+   if(m==2 && r<4.32){
+     float mid=1.-smoothstep(.8,2.4,abs(local.z-4.21));
+     c=mix(c,c*.73+vec3(.023,.034,.042),.79*mid);
+   }
+   if(col>0.) {
+     vec2 key=bayId(world,36.,.5);
+     vec3 surround=vec3(.142,.106,.084)*(.33+1.09*serial(key+7.631));
+     c+=col*surround*exp(-max(0.,hh-.4)*2.41)*(.64+.36*ao);
+   }
+   if(m<7)c*=mix(.68,1.,smoothstep(.0,.96,abs(dot(normalize(N),view))));
+   c*=mix(1.,mix(.6,.49,down),deep);
+   if(r<8.1 && r>4.16 && m<6){
+    float height=local.z-H*clamp((az-A)/W,0.,1.);
+    float rim=exp(-sq((height+.28)*3.));
+    c+=deep*vec3(.039,.026,.017)*rim*(.4+.6*ao);
+   }
+ }
+ if(m<6){
+   // Reflected light from the deck above catches the curved arris.
+   if(!gallery && r>4.2 && r<17.6){
+     float h=local.z-clamp((az-A)/W,0.,1.)*H*float(r<8.05);
+     float edge=exp(-sq((h+.416)*7.));
+     c+=vec3(.104,.081,.062)*edge*(.54+.46*ao)*(.41+.59*deep);
+   }
+   if(gallery && r>16.6 && r<17.55) {
+      c+=vec3(.039,.057,.059)*(.39+.61*ao)*(.33+.67*abs(normalize(N).z));
+   }
+ }
+ if(m==16){
+   float dirt=texture(scans,vec3(world.xz*.36,1.)).g;
+   c=diffuser(world,normalize(N),view,.77*dirt+.13);
+   c*=1.+2.16*smoothstep(13.,78.,d);
+ }
+ // Project soft light across the whole tread, including the recess below
+ // the nosing and its backing strip. Preserve the two polished footpaths.
+ if(!gallery && m<13 && r>4.14 && r<7.74 && az>A-.005 && az<B+.004){
+   float rel=local.z-(az-A)*H/W;
+   float surfaceWeight=smoothstep(-.08,.012,rel)*(1.-smoothstep(.189,.23,rel));
+   float gait=exp(-sq((r-5.34)/.63))+.64*exp(-sq((r-6.87)/.57));
+   float diff=serial(vec2(floor((az-A)*28./W),rot.z+rot.y));
+   float pathLight=(.39+.31*gait+.22*diff)*smoothstep(4.14,4.95,r)*(1.-smoothstep(7.15,7.76,r));
+   vec3 soft=c*.56+vec3(.037,.052,.064)*(.51+pathLight);
+   c=mix(c,soft,surfaceWeight*.73);
+ }
+ if(m==15||m==17){
+    float group=serial(bayId(world,36.,.24));
+    c*=mix(vec3(.8,.87,.96),vec3(1.,.83,.65),group)*(.43+.74*smoothstep(.02,.22,group));
+ }
+ if(m>=19){
+   vec2 district=bayId(world,54.,.0);
+   float id=serial(district);
+   float row=mod(world.z,H);
+   float lit=.26+1.61*smoothstep(.52,.83,id);
+   float shade=smoothstep(2.18,2.31,row+.79*(id-.5));
+   float mask=patinaAt(vec2(dot(world.xy,vec2(1.43,-2.17)),world.z*.81));
+   if(r<17.22 && gallery) {
+     float band=floor((row-.51)/1.295);
+     float offset=row-(1.12+band*1.295);
+     id=serial(district+vec2(3.71,band*.137));
+     // Frosted, wire-reinforced secondary glazing. The blind sits behind
+     // the pane so the shadow slides as the observer moves.
+     float nv=abs(dot(view,normalize(N)));
+     float screen=offset-.09*view.z/max(nv,.24);
+     float mesh=smoothstep(.29,.49,abs(fract(tc.x*23.)-.5));
+     float diffuse=.36+1.45*smoothstep(.38,.93,id);
+     float border=smoothstep(.27,.408,abs(offset));
+     float veil=smoothstep(id*.63-.4,id*.63-.1,screen);
+     c=mix(c,vec3(.24,.195,.161)*(.24+.94*mask),.5)*diffuse;
+     c*=1.-.33*border-.059*mesh-.37*veil;
+     c+=vec3(.051,.063,.069)*pow(1.-nv,3.);
+     lit=.31+1.43*smoothstep(.35,.94,id);
+     shade=0.;
+   }
+   if(r>19.8 && gallery){
+     vec2 tangent=normalize(vec2(-world.y,world.x));
+     float ratio=dot(view.xy,tangent)/max(abs(dot(view,normalize(N))),.28);
+     float offset=.41*ratio;
+     float x=atan(world.y,world.x)*20.52+offset*.23;
+     float g=smoothstep(.48,.6,patinaAt(vec2(x*3.3,row*.54+id*13.)));
+     float light=exp(-sq((row-2.06-.53*(id-.5))/.41));
+     c+=vec3(.213,.148,.084)*light*(.13+.87*g)*smoothstep(.33,.69,id);
+   }
+   c*=lit*(.72+.44*mask)*(1.-.63*shade)*mix(vec3(.66,.83,1.21),vec3(1.,.84,.72),id);
+ }
+ if(m==6 && local.z>.91){
+   // The narrow polished crown of the handrail picks up the nearest band.
+   float top=smoothstep(.12,.81,normalize(N).z);
+   float rail=1.-smoothstep(.16,.32,abs(local.z-1.17-H*clamp((az-A)/W,0.,1.)*float(r<8.02)));
+   float rub=patinaAt(vec2(tc.x*7.4,tc.y*3.6));
+   c+=vec3(.095,.077,.055)*top*rail*(.27+.73*rub);
+ }
+ if(m==14)c*=.825;
+ if(gallery && m==14 && world.z>208.){
+    // The last ducts lead to a glazing ring 12 m out from the centre.
+    c=vec3(2.2,1.61,1.13)*(.88+.1*cos(atan(world.y,world.x)*36.));
+ }
+ if((m==0 || m==2) && r<6.2){
+   c+=vec3(.227,.177,.129)*exp(-1.05*sq(r-4.12))*coreBounce(world)+vec3(.024,.021,.015)*exp(-sq(r-4.12));
+ }
+ if(gallery && r>17.22 && m<7){
+   float slot=mod(atan(world.y,world.x),PI/18.)-PI/36.;
+   float line=abs(mod(world.z+.74+H*.5,H)-H*.5);
+   float scatter=exp(-sq(max(abs(r-18.53)-.63,0.)*1.4)-sq(slot*r*1.2)-sq(line*1.9));
+   c+=vec3(.16,.143,.121)*scatter*(.47+.53*ao);
+ }
+ // Ground the step covers in shadow, except for the exposed arris.
+ if(!gallery && r<8.04 && m==3 && az>-.345 && az<B+.003){
+   float h=local.z-clamp((az-A)/W,0.,1.)*H;
+   if(h<-.397){
+     float edge=exp(-sq((r-7.95)*13.));
+     c=c*.49+vec3(.056,.041,.028)*edge*(.58+.42*ao);
+   }
+ }
+ if(m==18)c*=.63+.22*serial(bayId(world,36.,.08));
+ if(m<13 && !gallery && local.x>7.85 && local.x<17.6 && local.z<-.43){
+    // Grazing light reflected up from the adjacent parapets enters the
+    // black louvers. It is strongest along the rolled lips of each hatch.
+    float run=round((local.x-9.28)/3.46);
+    float variation=serial(vec2(rot.z/H,run+rot.y*.69));
+    float cone=exp(-sq(.54*(local.x-9.28-run*3.46)));
+    float dust=patinaAt(vec2(local.x*4.+variation*8.,local.y*2.));
+    float edge=exp(-sq((abs(local.y)-.78)*9.));
+    c+=vec3(.028,.024,.021)*(.27+1.1*variation)*(.55+.45*ao)*cone*(.47+dust+.83*edge);
+    c*=.71+.52*dust;
+    if(m<6)c*=.59;
+ }
+ if(m<14 && gallery && r>17.63){
+    // Aiming the strip down the wall creates pools of light while leaving
+    // the inside of the balustrade in shadow.
+    float arc=mod(atan(world.y,world.x),PI/18.)-PI/36.;
+    float row=mod(world.z+.17,H)-.17;
+    float circuit=serial(bayId(world,36.,.055));
+    float intensity=(.27+.93*smoothstep(.12,.94,circuit));
+    float path=exp(-sq(arc*r*.91)-sq((r-19.36)*.53));
+    vec3 lamp=mix(vec3(.073,.109,.139),vec3(.153,.117,.081),circuit);
+    float face=abs(normalize(N).z);
+    c+=lamp*1.35*path*(.48+.52*face)*intensity*(.3+.7*ao)*(.75+.25*smoothstep(.5,3.5,row));
+ }
+ if(m<6 && r>13.6 && r<15.35 && gallery){
+    float lip=abs(mod(world.z+H*.5,H)-H*.5);
+    c+=vec3(.024,.027,.028)*exp(-1.66*max(lip-.46,0.))*(.43+.57*ao);
+ }
+#endif
+ if(m<14)c=mix(c,mix(c,dot(c,vec3(.3,.56,.14))*vec3(1.,.847,.693),.83)*.85,deep);
  vec3 fogColor=amber?vec3(.107,.087,.069):vec3(.070,.121,.18);
+#ifdef PHOTO
+ fogColor=mix(vec3(.059,.113,.143),vec3(.056,.049,.044),deep);
+ if(r>17.&&m<14&&deep>0.){
+   float under=abs(mod(world.z+.79+H*.5,H)-H*.5);
+   c+=deep*vec3(.059,.058,.058)*exp(-2.1*under)*(.5+.5*ao);
+ }
+#endif
  float fog=1.-exp(-max(0.,d-1.6)*(amber?.0108:.0087)*(1.+.11*abs(view.z)));
- c=mix(c,fogColor,fog);if(amber)c*=1.-.38*smoothstep(18.,99.,d);
+#ifdef PHOTO
+ fog=1.-exp(-max(0.,d-1.3)*mix(.0172,.0106,deep));
+ // Air light around the high return gallery, with a cool leaking strip along the perimeter.
+ fogColor+=smoothstep(42.,110.,d)*vec3(.006,.005,.004)*deep;
+#endif
+#ifdef PHOTO
+ if(m>=14 && m<=17)fog*=1.-.71*smoothstep(17.,67.,d);
+ if(m<14 && deep>0.){
+   float band=abs(mod(world.z+H*.5,H)-H*.5);
+   c+=deep*vec3(.037,.026,.021)*smoothstep(19.,47.,d)*exp(-2.6*band);
+   fog*=1.-.51*smoothstep(31.,92.,d);
+ }
+ c=mix(c,fogColor,fog);c*=1.-deep*.135*smoothstep(18.,107.,d);
+#else
+ c=mix(c,fogColor,fog);c*=1.-deep*.38*smoothstep(18.,99.,d);
+#endif
  // The fourth-root encoding preserves highlights in a portable 8-bit MSAA buffer.
  if(gallery&&m==0&&r>13.59&&r<15.32){
   float nearBand=abs(mod(world.z+H*.5,H)-H*.5);
