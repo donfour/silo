@@ -170,6 +170,64 @@ main .logo::before {
   background-blend-mode: overlay;
   mix-blend-mode: multiply;
 }
+/* Keep the readout inside the clear band between the type and the spiral. */
+#meter {
+  --loaded: 0;
+  position: absolute;
+  top: calc(45.5% + clamp(29px, 8vmin, 82px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(67vw, 56vh, 356px);
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 3.5vmin, 21px);
+  font: 500 clamp(11px, 1.75vmin, 14px)/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.17em;
+  color: #514223;
+}
+#percent {
+  min-width: 4ch;
+  text-align: right;
+  letter-spacing: 0.035em;
+}
+.track {
+  flex: 1;
+  height: 2px;
+  overflow: hidden;
+  position: relative;
+  background: #503d173d;
+}
+.fill,
+.track::after {
+  position: absolute;
+  inset: 0;
+}
+.fill {
+  background: currentColor;
+  transform-origin: left;
+  transform: scaleX(var(--loaded));
+  transition: transform 0.18s linear;
+}
+#meter[aria-valuenow='100'] .fill {
+  transition: none;
+}
+/* A glint keeps moving between network events. Only the solid line
+   represents completed work. */
+.track::after {
+  content: '';
+  background: linear-gradient(90deg, transparent, #fffae0d9, transparent);
+  animation: glint 1.9s linear infinite;
+  width: 32%;
+}
+@keyframes glint {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(320%);
+  }
+}
 #loading.failed {
   display: flex;
   flex-direction: column;

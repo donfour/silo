@@ -16,12 +16,9 @@ export function typeOnBoard(vertices, yaw = 0) {
     n[j + 1] = Math.round(n[j + 1] + c * k)
   }
 }
-export async function parts(packed) {
-  const { default: url } = await import('./joinery.bin?url')
-  const response = await fetch(url)
-  if (!response.ok) throw Error('Missing cinematic details')
+export async function parts(packed, blob) {
   const raw = await new Response(
-    response.body.pipeThrough(new DecompressionStream('gzip')),
+    blob.stream().pipeThrough(new DecompressionStream('gzip')),
   ).arrayBuffer()
   const result = []
   let offset = 0

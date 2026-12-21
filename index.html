@@ -21,6 +21,13 @@
     <meta property="og:image:alt" content="The East 42 stair and bridge lit by brass lamps." />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/favicon.svg" />
+    <noscript
+      ><style>
+        #meter {
+          display: none;
+        }
+      </style></noscript
+    >
     <link rel="stylesheet" href="./src/ultra/style.css" />
   </head>
   <body>
@@ -29,11 +36,16 @@
       tabindex="0"
       aria-describedby="guide"
     ></canvas>
-    <div id="loading" role="status">
+    <div id="loading">
       <div class="steps" aria-hidden="true"></div>
       <div class="dust" aria-hidden="true"></div>
       <div class="logo" role="img" aria-label="Silo"></div>
-      <span class="sr-only" id="message">Loading Silo</span>
+      <div id="meter" role="progressbar" aria-label="Loading Silo" aria-valuenow="0">
+        <span>Loading</span>
+        <span class="track"><span class="fill"></span></span>
+        <span id="percent">0%</span>
+      </div>
+      <span class="sr-only" role="status" id="message"></span>
       <button id="retry" hidden>Retry</button>
       <noscript>Enable JavaScript to explore Silo.</noscript>
     </div>

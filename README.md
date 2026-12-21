@@ -38,11 +38,13 @@ npx playwright install chromium
 BASE=http://127.0.0.1:4173/ npm run test:browser
 ```
 
-The Playwright checks exercise desktop and touch input, quality switching, and old bookmarks. Screenshots go to `.local/walk/`. Set `CHROMIUM` to use a system browser. The mobile check emulates a touch device. Testing on physical phones is still needed to validate hardware memory limits.
+The Playwright checks exercise loading progress, reduced motion, desktop and touch input, quality switching and old bookmarks. Screenshots go to `.local/walk/`. Set `CHROMIUM` to use a system browser. The mobile check emulates a touch device. Testing on physical phones is still needed to validate hardware memory limits.
 
 ## Opening titles
 
-The SVG title fades into the live staircase when the first frame is ready. The paper texture, spiral and dust layers are checked in. Run `npm run titles` to regenerate them from a fixed seed. The dust animation and fade respect the reduced motion setting on your device.
+The loading percentage estimates progress using the sizes of the scene files selected for your device. Downloads account for 90%, preparing the graphics for 8% and the first successful frame for the last 2%. The title fades into the staircase as soon as that frame is ready.
+
+The paper texture, spiral and dust layers are checked in. Run `npm run titles` to regenerate them from a fixed seed. The dust, progress bar and fade respect the reduced motion setting on your device.
 
 This is an independent fan project. The title treatment draws on [Antibody’s opening sequence](https://antibody.tv/works/silo/). See the [credits](ASSET_LICENSES.md#opening-titles) for details.
 

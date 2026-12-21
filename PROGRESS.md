@@ -121,3 +121,9 @@ The clean install, build, navigation, texture and quality checks passed. The unp
 Adopted the first interface study for the Silo walk. The SVG lettering, procedural paper and dust spiral fade away on the first successful frame. Graphics quality is behind the sliders. Touch hints retire on use. The desktop overlay disappears during mouse capture. Cinematic+ and the phone resource budgets are unchanged.
 
 Inspected Chromium desktop and WebKit phone-profile captures of the title, East 42 and the quality menu. Tested reduced motion and keyboard, pointer-lock and simultaneous touch input. A fresh install regenerated all three title textures and reproduced the production build byte for byte. Physical iPhone testing remains outside this environment.
+
+## Loading feedback
+
+Added a percentage and thin progress bar beneath SILO. The build records the sizes of the available scene files. The browser counts only the files selected for the current device, with one shared weight per ASTC or WebP texture. A glint keeps moving between updates unless reduced motion is enabled. The last two points wait for the first successful draw. No timer holds back the walk.
+
+Inspected a throttled WebKit phone profile during a 53-second load and verified the progress advanced through the first frame. Chromium desktop and mobile profiles passed progress, reduced motion and input checks. A simulated HTTP 503 replaced the bar with the retry prompt. These checks used software graphics and emulated phone profiles.

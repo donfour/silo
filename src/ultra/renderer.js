@@ -96,19 +96,16 @@ export function start(payload) {
     const { prepare } = await import('./extreme/index.js')
     // All post-processing uses the 240 m frustum of the Cinematic+ walk.
     const post = (code) => pass(code.replaceAll('1.0010839', '1.00054167'))
-    const prepared = await prepare(gl, program, post, HEADER, STOCK, mobile)
-    const { default: bays } = await import('./photo/returns.bin?url')
-    const returns = await fetch(bays)
-    if (!returns.ok) throw Error('Missing gallery modules')
+    const { lighting } = payload
+    const prepared = await prepare(gl, program, post, HEADER, STOCK, mobile, lighting)
+    payload.ready(7)
+    const returns = await lighting.returns()
     const raw = await new Response(
-      returns.body.pipeThrough(new DecompressionStream('gzip')),
+      returns.stream().pipeThrough(new DecompressionStream('gzip')),
     ).arrayBuffer()
-    const { default: url } = await import('./cinematic/light.webp?url')
-    const response = await fetch(url)
-    if (!response.ok) throw Error('Missing Cycles atlas')
-    const map = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none' })
+    const map = await createImageBitmap(await lighting.light(), { colorSpaceConversion: 'none' })
     addSections(raw)
-    sets.push(...(await parts(packed)))
+    sets.push(...(await parts(packed, await lighting.joinery())))
     gl.activeTexture(gl.TEXTURE3)
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, map)
@@ -1234,8 +1231,11 @@ void main(){
     payload.images = []
     gl.generateMipmap(gl.TEXTURE_2D_ARRAY)
     postProcessing()
+    payload.ready(3)
     await ultraMaps()
+    payload.ready(5)
     await loadExtreme()
+    payload.ready(8)
     gl.enable(gl.DEPTH_TEST)
     gl.depthFunc(gl.LEQUAL)
   }

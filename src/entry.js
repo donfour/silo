@@ -6,6 +6,8 @@ import { mobileProfile } from './ultra/mobile.js'
 const canvas = document.querySelector('canvas')
 const loading = document.querySelector('#loading')
 const message = document.querySelector('#message')
+const meter = document.querySelector('#meter')
+const percent = document.querySelector('#percent')
 const retry = document.querySelector('#retry')
 const ui = document.querySelector('main')
 const level = document.querySelector('#level')
@@ -23,6 +25,13 @@ try {
   /* Browser storage is optional. */
 }
 
+function progress(value) {
+  if (stopped) return
+  meter.setAttribute('aria-valuenow', String(value))
+  meter.style.setProperty('--loaded', value / 100)
+  percent.textContent = value + '%'
+}
+
 function fail(reason) {
   if (stopped) return
   stopped = true
@@ -32,6 +41,7 @@ function fail(reason) {
   loading.hidden = false
   loading.classList.remove('revealing')
   loading.classList.add('failed')
+  meter.hidden = true
   message.classList.remove('sr-only')
   message.textContent = reason
   retry.hidden = false
@@ -55,7 +65,7 @@ async function start() {
     () => fail('Graphics interrupted. Retry on Low to use less memory.'),
     { once: true },
   )
-  const scene = await load(gl)
+  const scene = await load(gl, progress)
   if (stopped) return
   const mobile = mobileProfile(navigator)
   let dirty = true,
@@ -79,8 +89,9 @@ async function start() {
   select(preset)
   scene.draw()
   if (gl.getError() !== gl.NO_ERROR) throw Error('The graphics driver rejected the initial frame.')
-  // Keep the title over the canvas until the first frame is ready. Start
-  // navigation immediately, without a minimum wait or a progress estimate.
+  // Only the first successful frame completes the meter. Never hold the
+  // walk back for a loading animation.
+  progress(100)
   ui.hidden = false
   loading.setAttribute('aria-hidden', 'true')
   loading.classList.add('revealing')

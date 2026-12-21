@@ -38,6 +38,11 @@ async function check(phone) {
       const { getUniformLocation, uniform3fv } = gl
       const map = new WeakMap()
       window.pose = {}
+      window.loadingValues = []
+      new MutationObserver(() => {
+        const meter = document.querySelector('#meter')
+        window.loadingValues.push(Number(meter.getAttribute('aria-valuenow')))
+      }).observe(document, { subtree: true, attributes: true, attributeFilter: ['aria-valuenow'] })
       gl.getUniformLocation = function (program, name) {
         const loc = getUniformLocation.call(this, program, name)
         if (loc && (name === 'eye' || name === 'fwd')) map.set(loc, name)
@@ -63,7 +68,14 @@ async function check(phone) {
     try {
       await page.goto(url.href)
       assert.ok(await page.locator('#loading .logo').isVisible())
-      assert.equal(await page.locator('progress').count(), 0)
+      const meter = page.getByRole('progressbar', { name: 'Loading Silo' })
+      assert.ok(await meter.isVisible())
+      if (!phone) await page.waitForFunction(() => window.loadingValues.length > 0)
+      const value = await meter.evaluate((el) => {
+        const n = el.getAttribute('aria-valuenow')
+        return el.querySelector('#percent').textContent === n + '%' ? Number(n) : NaN
+      })
+      assert.ok(value >= 0 && value < 100)
       assert.equal(await page.locator('main').isVisible(), false)
       await page.screenshot({ path: OUT + '/' + name + '-title.png' })
       await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -71,6 +83,10 @@ async function check(phone) {
         .locator('.dust')
         .evaluate((el) => getComputedStyle(el, '::before').animationName)
       assert.equal(animation, 'none')
+      assert.equal(
+        await meter.locator('.track').evaluate((el) => getComputedStyle(el, '::after').animationName),
+        'none',
+      )
       await page.emulateMedia({ reducedMotion: 'no-preference' })
     } finally {
       release()
@@ -80,6 +96,12 @@ async function check(phone) {
     )
     assert.deepEqual(errors, [])
     assert.equal(await page.locator('#retry').isVisible(), false)
+    const values = await page.evaluate(() => window.loadingValues)
+    assert.ok(values.some((v) => v > 0 && v < 100))
+    assert.ok(values.every((v, i) => !i || v > values[i - 1]))
+    assert.equal(values.at(-1), 100)
+    assert.equal(await page.locator('#meter').isVisible(), false)
+    console.log(name, values.length, 'progress updates, first frame reached 100%')
     assert.equal(page.url(), new URL('./', BASE).href)
     assert.equal(await page.title(), 'Silo')
     const settings = page.locator('#settings')
